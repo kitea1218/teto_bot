@@ -1,4 +1,4 @@
-const { EmbedBuilder, Events, ChannelType, escapeMarkdown } = require("discord.js");
+const { EmbedBuilder, Events, ChannelType } = require("discord.js");
 const guildConfig = require("./guildConfig.json");
 
 module.exports = function setupVoiceLog(client) {
@@ -28,20 +28,19 @@ module.exports = function setupVoiceLog(client) {
                 return;
             }
 
-            const name = escapeMarkdown(user.username);
-            const who = `<@${user.id}> [${name}]`;
+            const who = `<@${user.id}>`;
             let description;
             let color;
 
             if (!before && after) {
                 color = 0x43B581;
-                description = `${who} **joined voice channel** <#${after}>`;
+                description = `${who} 님이 <#${after}> 음성 채널에 **입장했습니다.**`;
             } else if (before && !after) {
                 color = 0xF04747;
-                description = `${who} **left voice channel** <#${before}>`;
+                description = `${who} 님이 <#${before}> 음성 채널에서 **퇴장했습니다.**`;
             } else {
                 color = 0xFAA61A;
-                description = `${who} **moved voice channel** <#${before}> → <#${after}>`;
+                description = `${who} 님이 음성 채널을 **이동했습니다.**\n<#${before}> → <#${after}>`;
             }
 
             const embed = new EmbedBuilder()
