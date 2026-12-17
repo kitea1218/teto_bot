@@ -2,7 +2,8 @@
 const {
     Client,
     Events,
-    GatewayIntentBits
+    GatewayIntentBits,
+    Partials
 } = require("discord.js");
 
 const axios = require("axios");
@@ -24,7 +25,13 @@ const client = new Client({
         GatewayIntentBits.GuildMembers,
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.MessageContent,
-        GatewayIntentBits.GuildInvites
+        GatewayIntentBits.GuildInvites,
+        GatewayIntentBits.GuildMessageReactions
+    ],
+    partials: [
+        Partials.Message,
+        Partials.Channel,
+        Partials.Reaction
     ]
 });
 
@@ -301,8 +308,11 @@ client.on(Events.MessageCreate, async message => {
 // 입퇴장 알림 기능
 // ==========================================
 const setupJoinLeave = require("./joinLeave");
-
 setupJoinLeave(client);
+
+// 인기 메시지 자동 등록
+const setupStarboard = require("./starboard");
+setupStarboard(client);
 
 // ==========================================
 // 로그인 전 설정 확인
