@@ -6,10 +6,10 @@
     "leaveChannelId": "1566775942062411776",
     "starboard": {
       "enabled": true,
-      "channelId": "게시할_채널_ID",
+      "channelId": "1583035792828276756",
       "emojis": [
-        "첫번째_이모지_ID",
-        "두번째_이모지_ID"
+        "1498002570264711238",
+        "1498002590733172908"
       ],
       "threshold": 5,
       "debug": true,
