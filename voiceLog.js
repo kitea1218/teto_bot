@@ -34,10 +34,10 @@ module.exports = function setupVoiceLog(client) {
 
             if (!before && after) {
                 color = 0x43B581;
-                description = `${who} 님이 <#${after}> 음성 채널에 **입장했습니다.**`;
+                description = `${who} 님이 <#${after}> 에 **입장했습니다.**`;
             } else if (before && !after) {
                 color = 0xF04747;
-                description = `${who} 님이 <#${before}> 음성 채널에서 **퇴장했습니다.**`;
+                description = `${who} 님이 <#${before}> 에서 **퇴장했습니다.**`;
             } else {
                 color = 0xFAA61A;
                 description = `${who} 님이 음성 채널을 **이동했습니다.**\n<#${before}> → <#${after}>`;
