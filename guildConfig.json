@@ -1,19 +1,24 @@
 {
-  "1357899763701256253": {
-    "verifiedRoleId": "1528618176739414089",
-    "roverApiKeyEnv": "ROVER_API_KEY_1",
-    "joinChannelId": "1566775942062411776",
-    "leaveChannelId": "1566775942062411776",
-    "starboard": {
-      "enabled": true,
-      "channelId": "1583035792828276756",
-      "emojis": [
-        "1498002570264711238",
-        "1498002590733172908"
-      ],
-      "threshold": 5,
-      "debug": true,
-      "allowRestrictedSources": true
+    "1357899763701256253": {
+        "verifiedRoleId": "1528618176739414089",
+        "roverApiKeyEnv": "ROVER_API_KEY_1",
+        "joinChannelId": "1566775942062411776",
+        "leaveChannelId": "1566775942062411776",
+        "starboard": {
+            "enabled": true,
+            "channelId": "1583035792828276756",
+            "emojis": [
+                "1498002570264711238",
+                "1498002590733172908"
+            ],
+            "threshold": 5,
+            "debug": true,
+            "allowRestrictedSources": true
+        },
+        "voiceLog": {
+            "enabled": true,
+            "channelId": "1566775942062411776",
+            "ignoreBots": true
+        }
     }
-  }
 }
