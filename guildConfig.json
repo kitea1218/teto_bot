@@ -11,7 +11,7 @@
         "1498002570264711238",
         "1498002590733172908"
       ],
-      "threshold": 1,
+      "threshold": 5,
       "debug": true,
       "allowRestrictedSources": true
     }
