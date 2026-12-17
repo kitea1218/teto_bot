@@ -7,7 +7,10 @@
     "starboard": {
       "enabled": true,
       "channelId": "1583035792828276756",
-      "emoji": "",
+      "emojis": [
+        "1498002570264711238",
+        "1498002590733172908"
+      ],
       "threshold": 5
     }
   }
