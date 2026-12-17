@@ -1,4 +1,4 @@
-const { PermissionFlagsBits, ChannelType, Routes } = require('discord.js');
+const { Events, PermissionFlagsBits, ChannelType, Routes } = require('discord.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const guildConfig = require('./guildConfig.json');
@@ -29,15 +29,15 @@ module.exports = function setupStarboard(client) {
     for (const [guildId, entry] of Object.entries(guildConfig)) {
         if (entry.starboard?.enabled) console.log(`[Starboard] enabled guild=${guildId} channel=${entry.starboard.channelId} emojis=${JSON.stringify(entry.starboard.emojis || [entry.starboard.emoji])} threshold=${entry.starboard.threshold}`);
     }
-    console.log('[Starboard] v2: gateway MESSAGE_REACTION_ADD listener registered');
+    console.log('[Starboard] v3: gateway + client reaction listeners registered');
     function save() {
         fs.mkdirSync(path.dirname(statePath), { recursive: true });
         fs.writeFileSync(`${statePath}.tmp`, JSON.stringify([...posted], null, 2));
         fs.renameSync(`${statePath}.tmp`, statePath);
     }
 
-    // Receive the raw gateway dispatch, independently of discord.js message/user caches.
-    client.ws.on('MESSAGE_REACTION_ADD', async data => {
+    // Both gateway and high-level events use the same handler; pending prevents duplicate posts.
+    async function handleReaction(data, eventSource) {
         const { guild_id: guildId, channel_id: channelId, message_id: messageId, emoji } = data;
         if (!guildId) return;
         const config = guildConfig[guildId]?.starboard;
@@ -46,7 +46,7 @@ module.exports = function setupStarboard(client) {
             log('No enabled configuration for this guild');
             return;
         }
-        if (config.debug) log(`Gateway reaction received: ${emojiKey(emoji)}`);
+        if (config.debug) log(`${eventSource} reaction received: ${emojiKey(emoji)}`);
         if (!config.channelId || !Number.isInteger(config.threshold) || config.threshold < 1) {
             log('Invalid channelId or threshold'); return;
         }
@@ -126,6 +126,54 @@ module.exports = function setupStarboard(client) {
             console.error(`[Starboard] ${key}:`, error);
         } finally {
             if (locked) pending.delete(key);
+        }
+    }
+
+    client.ws.on('MESSAGE_REACTION_ADD', data => {
+        handleReaction(data, 'Gateway').catch(error => console.error('[Starboard] gateway handler:', error));
+    });
+    client.on(Events.MessageReactionAdd, reaction => {
+        const message = reaction.message;
+        handleReaction({
+            guild_id: message.guildId || message.guild?.id || message.channel?.guildId,
+            channel_id: message.channelId,
+            message_id: message.id,
+            emoji: { id: reaction.emoji.id, name: reaction.emoji.name }
+        }, 'Client').catch(error => console.error('[Starboard] client handler:', error));
+    });
+
+    client.once(Events.ClientReady, async () => {
+        console.log('[Starboard] v3: bot ready; checking settings');
+        for (const [guildId, entry] of Object.entries(guildConfig)) {
+            const config = entry.starboard;
+            if (!config?.enabled) continue;
+            try {
+                const guild = await client.guilds.fetch(guildId);
+                const target = await guild.channels.fetch(config.channelId);
+                if (!target?.isSendable()) {
+                    console.error('[Starboard] Destination is not sendable:', config.channelId);
+                    continue;
+                }
+                const me = guild.members.me || await guild.members.fetchMe();
+                const permissions = target.permissionsFor(me);
+                console.log('[Starboard] destination check:', {
+                    guild: guild.name,
+                    channel: target.name,
+                    view: permissions?.has(PermissionFlagsBits.ViewChannel),
+                    send: permissions?.has(PermissionFlagsBits.SendMessages),
+                    embed: permissions?.has(PermissionFlagsBits.EmbedLinks),
+                    threshold: config.threshold
+                });
+                const emojis = await guild.emojis.fetch();
+                for (const input of config.emojis || [config.emoji]) {
+                    const id = /^<a?:[^:]+:(\d+)>$/.exec(String(input))?.[1] || String(input);
+                    if (/^\d+$/.test(id)) {
+                        console.log('[Starboard] emoji check:', id, emojis.get(id)?.name || 'Not found in this guild (may be external)');
+                    }
+                }
+            } catch (error) {
+                console.error('[Starboard] startup check failed for guild', guildId, error);
+            }
         }
     });
 };
