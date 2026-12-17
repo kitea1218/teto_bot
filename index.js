@@ -26,7 +26,8 @@ const client = new Client({
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.GuildInvites,
-        GatewayIntentBits.GuildMessageReactions
+        GatewayIntentBits.GuildMessageReactions,
+        GatewayIntentBits.GuildVoiceStates
     ],
     partials: [
         Partials.Message,
@@ -310,6 +311,10 @@ client.on(Events.MessageCreate, async message => {
 // ==========================================
 const setupJoinLeave = require("./joinLeave");
 setupJoinLeave(client);
+
+// 음성방 입장, 퇴장 및 이동 로그
+const setupVoiceLog = require("./voiceLog");
+setupVoiceLog(client);
 
 // 인기 메시지 자동 등록
 const setupStarboard = require("./starboard");
