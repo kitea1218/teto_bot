@@ -233,12 +233,17 @@ client.on(
 // ==========================================
 const tetoStates = new Map();
 
+// 다른 서버의 관리자 채널에서 봇 메시지 전송
+const setupChatRelay = require("./chatRelay");
+const isRelayChannel = setupChatRelay(client);
+
 // ==========================================
 // 채팅 자동 응답
 // ==========================================
 client.on(Events.MessageCreate, async message => {
     if (message.author.bot) return;
     if (!message.guild) return;
+    if (isRelayChannel(message.channelId)) return;
 
     const text = message.content.trim().toLowerCase();
 
