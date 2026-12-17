@@ -6,9 +6,10 @@ const guildConfig = require('./guildConfig.json');
 // Keep this file on persistent storage; do not commit it to Git.
 const statePath = path.resolve(process.env.STARBOARD_STATE_FILE || path.join(__dirname, 'starboard-data.json'));
 const emojiKey = emoji => emoji?.id || emoji?.name;
+// A private thread is restricted even when its parent is visible to @everyone.
 const publicTextChannel = channel =>
-    [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type) &&
-    channel.permissionsFor(channel.guild.roles.everyone)?.has([
+    channel.type !== ChannelType.PrivateThread &&
+    channel.permissionsFor?.(channel.guild.roles.everyone)?.has([
         PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory
     ]);
 
@@ -29,7 +30,7 @@ module.exports = function setupStarboard(client) {
     for (const [guildId, entry] of Object.entries(guildConfig)) {
         if (entry.starboard?.enabled) console.log(`[Starboard] enabled guild=${guildId} channel=${entry.starboard.channelId} emojis=${JSON.stringify(entry.starboard.emojis || [entry.starboard.emoji])} threshold=${entry.starboard.threshold}`);
     }
-    console.log('[Starboard] v3: gateway + client reaction listeners registered');
+    console.log('[Starboard] v4: all message-capable guild channels supported');
     function save() {
         fs.mkdirSync(path.dirname(statePath), { recursive: true });
         fs.writeFileSync(`${statePath}.tmp`, JSON.stringify([...posted], null, 2));
@@ -65,7 +66,12 @@ module.exports = function setupStarboard(client) {
         try {
             const source = await client.channels.fetch(channelId);
             if (!source || source.guildId !== guildId) { log('Invalid source channel'); return; }
-            if (![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(source.type)) { log('Unsupported source channel type'); return; }
+            // Accept every guild channel capable of holding messages, including forum/media
+            // post threads, ordinary threads and text chat in voice/stage channels.
+            if (!source.isTextBased() || !source.messages) {
+                log(`Unsupported source channel type: ${ChannelType[source.type] || source.type}`); return;
+            }
+            if (config.debug) log(`Source channel: ${source.name} (type=${ChannelType[source.type] || source.type})`);
             if (Array.isArray(config.sourceChannelIds) && !config.sourceChannelIds.includes(channelId)) { log('Source channel not in sourceChannelIds'); return; }
             if (!publicTextChannel(source) && config.allowRestrictedSources !== true) {
                 log('Restricted source: set allowRestrictedSources=true after checking destination privacy'); return;
@@ -143,7 +149,7 @@ module.exports = function setupStarboard(client) {
     });
 
     client.once(Events.ClientReady, async () => {
-        console.log('[Starboard] v3: bot ready; checking settings');
+        console.log('[Starboard] v4: bot ready; checking settings');
         for (const [guildId, entry] of Object.entries(guildConfig)) {
             const config = entry.starboard;
             if (!config?.enabled) continue;
