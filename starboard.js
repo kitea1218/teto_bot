@@ -1,11 +1,11 @@
-const { Events, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { PermissionFlagsBits, ChannelType, Routes } = require('discord.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const guildConfig = require('./guildConfig.json');
 
 // Keep this file on persistent storage; do not commit it to Git.
 const statePath = path.resolve(process.env.STARBOARD_STATE_FILE || path.join(__dirname, 'starboard-data.json'));
-const emojiKey = emoji => emoji.id || emoji.name;
+const emojiKey = emoji => emoji?.id || emoji?.name;
 const publicTextChannel = channel =>
     [ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(channel.type) &&
     channel.permissionsFor(channel.guild.roles.everyone)?.has([
@@ -29,65 +29,72 @@ module.exports = function setupStarboard(client) {
     for (const [guildId, entry] of Object.entries(guildConfig)) {
         if (entry.starboard?.enabled) console.log(`[Starboard] enabled guild=${guildId} channel=${entry.starboard.channelId} emojis=${JSON.stringify(entry.starboard.emojis || [entry.starboard.emoji])} threshold=${entry.starboard.threshold}`);
     }
-    console.log('[Starboard] reaction listener registered');
+    console.log('[Starboard] v2: gateway MESSAGE_REACTION_ADD listener registered');
     function save() {
         fs.mkdirSync(path.dirname(statePath), { recursive: true });
         fs.writeFileSync(`${statePath}.tmp`, JSON.stringify([...posted], null, 2));
         fs.renameSync(`${statePath}.tmp`, statePath);
     }
 
-    client.on(Events.MessageReactionAdd, async reaction => {
-        const initial = reaction.message;
-        const guildId = initial.guildId || initial.guild?.id || initial.channel?.guildId;
+    // Receive the raw gateway dispatch, independently of discord.js message/user caches.
+    client.ws.on('MESSAGE_REACTION_ADD', async data => {
+        const { guild_id: guildId, channel_id: channelId, message_id: messageId, emoji } = data;
+        if (!guildId) return;
         const config = guildConfig[guildId]?.starboard;
-        if (!config?.enabled) return;
-        const log = reason => console.log(`[Starboard] guild=${guildId} message=${initial.id}: ${reason}`);
+        const log = reason => console.log(`[Starboard] guild=${guildId} channel=${channelId} message=${messageId}: ${reason}`);
+        if (!config?.enabled) {
+            log('No enabled configuration for this guild');
+            return;
+        }
+        if (config.debug) log(`Gateway reaction received: ${emojiKey(emoji)}`);
         if (!config.channelId || !Number.isInteger(config.threshold) || config.threshold < 1) {
             log('Invalid channelId or threshold'); return;
         }
         const configured = Array.isArray(config.emojis) ? config.emojis : [config.emoji];
         const emojis = new Set(configured.filter(e => typeof e === 'string' && e.trim()).map(e => { const value = e.trim(); return /^<a?:[^:]+:(\d+)>$/.exec(value)?.[1] || value; }));
-        const reactedEmoji = emojiKey(reaction.emoji);
+        const reactedEmoji = emojiKey(emoji);
         if (!emojis.has(reactedEmoji)) {
             if (config.debug) log(`Emoji mismatch: received=${reactedEmoji}; expected=${[...emojis].join(',')}`);
             return;
         }
         if (config.debug) log(`Matched emoji ${reactedEmoji}`);
-        if (initial.channelId === config.channelId) { if (config.debug) log('Target channel excluded'); return; }
-        const key = `${guildId}:${initial.id}`;
+        if (channelId === config.channelId) { if (config.debug) log('Target channel excluded'); return; }
+        const key = `${guildId}:${messageId}`;
         if (posted.has(key)) { if (config.debug) log('Already posted'); return; }
         let locked = false;
         try {
-            // Always refresh the message, including messages not cached by the bot.
-            const message = await initial.channel.messages.fetch({ message: initial.id, force: true });
-            if (!message.guild || message.author.bot || message.webhookId) { log('Bot/webhook or non-guild message excluded'); return; }
-            // Only ordinary text/announcement channels; restricted sources require explicit opt-in.
-            if (![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(message.channel.type)) { log('Unsupported source channel type'); return; }
-            const explicitSources = Array.isArray(config.sourceChannelIds);
-            if (explicitSources && !config.sourceChannelIds.includes(message.channelId)) { log('Source channel not in sourceChannelIds'); return; }
-            if (!publicTextChannel(message.channel) && config.allowRestrictedSources !== true) {
+            const source = await client.channels.fetch(channelId);
+            if (!source || source.guildId !== guildId) { log('Invalid source channel'); return; }
+            if (![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(source.type)) { log('Unsupported source channel type'); return; }
+            if (Array.isArray(config.sourceChannelIds) && !config.sourceChannelIds.includes(channelId)) { log('Source channel not in sourceChannelIds'); return; }
+            if (!publicTextChannel(source) && config.allowRestrictedSources !== true) {
                 log('Restricted source: set allowRestrictedSources=true after checking destination privacy'); return;
             }
-            const current = message.reactions.cache.find(r => emojiKey(r.emoji) === reactedEmoji);
+            // Query Discord REST directly: the API response contains the actual reaction count.
+            const message = await client.rest.get(Routes.channelMessage(channelId, messageId));
+            if (!message.author || message.author.bot || message.webhook_id) { log('Bot/webhook message excluded'); return; }
+            const current = (message.reactions || []).find(r => emojiKey(r.emoji) === reactedEmoji);
             if (!current || current.count < config.threshold) { if (config.debug) log(`Count ${current?.count ?? 0}/${config.threshold}`); return; }
             log(`Threshold reached: ${current.count}/${config.threshold}`);
-            const target = await message.guild.channels.fetch(config.channelId);
+            const target = await source.guild.channels.fetch(config.channelId);
             if (!target || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(target.type)) { log('Invalid target channel'); return; }
-            const me = message.guild.members.me;
-            if (!me || !target.permissionsFor(me)?.has([
+            const me = source.guild.members.me || await source.guild.members.fetchMe();
+            if (!target.permissionsFor(me)?.has([
                 PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks
             ])) { log('Missing target ViewChannel / SendMessages / EmbedLinks permissions'); return; }
-            const attachments = [...message.attachments.values()];
-            const preview = attachments.find(a => a.contentType?.startsWith('image/'));
+            const attachments = message.attachments || [];
+            const preview = attachments.find(a => a.content_type?.startsWith('image/') || (a.width && a.height));
+            const author = message.author;
+            const authorName = source.guild.members.cache.get(author.id)?.displayName || author.global_name || author.username;
             const embed = {
                 color: 0xF1C40F,
-                author: { name: message.member?.displayName || message.author.username,
-                    icon_url: message.author.displayAvatarURL() },
-                description: message.content || '(텍스트 없음)',
-                fields: [{ name: '원본 메시지', value: `[바로가기](${message.url})` }],
-                footer: { text: `#${message.channel.name} • ${message.id}` },
-                timestamp: message.createdAt.toISOString()
+                author: { name: authorName },
+                description: (message.content || '(텍스트 없음)').slice(0, 4096),
+                fields: [{ name: '원본 메시지', value: `[바로가기](https://discord.com/channels/${guildId}/${channelId}/${messageId})` }],
+                footer: { text: `#${source.name} • ${messageId}` },
+                timestamp: message.timestamp
             };
+            if (author.avatar) embed.author.icon_url = `https://cdn.discordapp.com/avatars/${author.id}/${author.avatar}.png`;
             if (preview) embed.image = { url: preview.url };
             if (attachments.length) {
                 const links = attachments.map((a, i) => `[첨부파일 ${i + 1}](${a.url})`);
@@ -105,13 +112,16 @@ module.exports = function setupStarboard(client) {
             if (posted.has(key) || pending.has(key)) return;
             pending.add(key);
             locked = true;
+            const emojiLabel = current.emoji.id
+                ? `<${current.emoji.animated ? 'a' : ''}:${current.emoji.name || 'emoji'}:${current.emoji.id}>`
+                : current.emoji.name;
             await target.send({
-                content: `${current.emoji.toString()} **${current.count}** | <#${message.channelId}>`,
+                content: `${emojiLabel} **${current.count}** | <#${channelId}>`,
                 embeds: [embed], allowedMentions: { parse: [] }
             });
             posted.add(key);
-            save();
             log(`Posted to ${target.id}`);
+            try { save(); } catch (error) { console.error('[Starboard] Posted, but failed to persist state:', error); }
         } catch (error) {
             console.error(`[Starboard] ${key}:`, error);
         } finally {
