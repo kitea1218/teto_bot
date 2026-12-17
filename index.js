@@ -31,8 +31,9 @@ const client = new Client({
     partials: [
         Partials.Message,
         Partials.Channel,
-        Partials.Reaction
-    ]
+        Partials.Reaction,
+        Partials.User
+]
 });
 
 // ==========================================
@@ -313,7 +314,16 @@ setupJoinLeave(client);
 // 인기 메시지 자동 등록
 const setupStarboard = require("./starboard");
 setupStarboard(client);
-
+client.on(Events.MessageReactionAdd, (reaction, user) => {
+    console.log("[반응 감지]", {
+        guildId: reaction.message.guildId,
+        channelId: reaction.message.channelId,
+        emojiName: reaction.emoji.name,
+        emojiId: reaction.emoji.id,
+        count: reaction.count,
+        userId: user.id
+    });
+});
 // ==========================================
 // 로그인 전 설정 확인
 // ==========================================
