@@ -1,3 +1,4 @@
+const safeError = require("./safeError");
 
 const { EmbedBuilder, Events } = require("discord.js");
 const guildConfig = require("./guildConfig.json");
@@ -55,7 +56,7 @@ async function getLogChannel(guild, type) {
     } catch (error) {
         console.error(
             `[${guild.name}] 채널 조회 실패:`,
-            error
+            safeError(error)
         );
         return null;
     }
@@ -77,7 +78,7 @@ async function getUserBanner(user) {
     } catch (error) {
         console.warn(
             "배너 조회 실패:",
-            error.message
+            safeError(error)
         );
 
         return null;
@@ -124,7 +125,7 @@ async function initializeInvites(guild) {
 
         console.warn(
             `[${guild.name}] 초대 링크 조회 실패:`,
-            error.message
+            safeError(error)
         );
     }
 }
@@ -263,7 +264,7 @@ module.exports = function setupJoinLeave(client) {
             } catch (error) {
                 console.warn(
                     `[${guild.name}] 초대자 조회 실패:`,
-                    error.message
+                    safeError(error)
                 );
             }
 
@@ -327,7 +328,7 @@ module.exports = function setupJoinLeave(client) {
         } catch (error) {
             console.error(
                 `[${guild.name}] 입장 알림 오류:`,
-                error
+                safeError(error)
             );
         }
     });
@@ -336,14 +337,9 @@ module.exports = function setupJoinLeave(client) {
     // 멤버 퇴장
     // ======================================
     client.on(Events.GuildMemberRemove, async member => {
-    const guild = member.guild;
-    console.log(`[${guild.name}] 퇴장 이벤트 감지: ${member.user.tag}`);
+        const guild = member.guild;
+        console.log(`[${guild.name}] 퇴장 이벤트 감지: ${member.user.tag}`);
 
-    console.log(
-        `[${guild.name}] 퇴장 이벤트 감지: ${member.user.tag}`
-    );
-
-    // 기존 try { ... } 코드 유지
         try {
             const channel = await getLogChannel(
                 guild,
@@ -403,7 +399,7 @@ module.exports = function setupJoinLeave(client) {
         } catch (error) {
             console.error(
                 `[${guild.name}] 퇴장 알림 오류:`,
-                error
+                safeError(error)
             );
         }
     });

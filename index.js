@@ -1,3 +1,4 @@
+const safeError = require("./safeError");
 
 const {
     Client,
@@ -115,7 +116,7 @@ async function getRobloxUsername(guildId, discordId) {
             `[${guildId}] RoVer 조회 성공`
         );
 
-        if (!data?.cachedUsername) {
+        if (typeof data?.cachedUsername !== "string" || !data.cachedUsername.trim()) {
             console.warn(
                 `[${guildId}] Roblox 이름이 없습니다.`
             );
@@ -129,19 +130,7 @@ async function getRobloxUsername(guildId, discordId) {
             `[${guildId}] RoVer API 오류`
         );
 
-        if (error.response) {
-            console.error(
-                "상태 코드:",
-                error.response.status
-            );
-
-            console.error(
-                "응답:",
-                error.response.data
-            );
-        } else {
-            console.error(error.message);
-        }
+        console.error("오류 정보:", safeError(error));
 
         return null;
     }
@@ -221,7 +210,7 @@ client.on(
         } catch (error) {
             console.error(
                 `[${guild.name}] 닉네임 변경 실패:`,
-                error.message
+                safeError(error)
             );
         }
     }
@@ -232,6 +221,28 @@ client.on(
 // 서버·채널별 독립 관리
 // ==========================================
 const tetoStates = new Map();
+
+// 삭제된 채널 및 서버의 응답 상태 정리
+client.on(Events.ChannelDelete, channel => {
+    tetoStates.delete(`${channel.guildId}:${channel.id}`);
+});
+client.on(Events.ThreadDelete, thread => {
+    tetoStates.delete(`${thread.guildId}:${thread.id}`);
+});
+client.on(Events.GuildDelete, guild => {
+    for (const key of tetoStates.keys()) {
+        if (key.startsWith(`${guild.id}:`)) tetoStates.delete(key);
+    }
+});
+
+// 전송 실패가 처리되지 않은 비동기 오류로 이어지지 않도록 함
+async function replyTeto(message, content) {
+    try {
+        await message.reply(content);
+    } catch (error) {
+        console.error("[테토 응답] 전송 실패:", safeError(error));
+    }
+}
 
 // 다른 서버의 관리자 채널에서 봇 메시지 전송
 const setupChatRelay = require("./chatRelay");
@@ -284,12 +295,12 @@ client.on(Events.MessageCreate, async message => {
 
             tetoStates.delete(key);
 
-            await message.reply(random);
+            await replyTeto(message, random);
 
         } else {
             tetoStates.set(key, state);
 
-            await message.reply("테토!");
+            await replyTeto(message, "테토!");
         }
 
         return;
@@ -301,7 +312,7 @@ client.on(Events.MessageCreate, async message => {
     if (text === "태토") {
         tetoStates.delete(key);
 
-        await message.reply("태토?");
+        await replyTeto(message, "태토?");
         return;
     }
 
@@ -324,16 +335,6 @@ setupVoiceLog(client);
 // 인기 메시지 자동 등록
 const setupStarboard = require("./starboard");
 setupStarboard(client);
-client.on(Events.MessageReactionAdd, (reaction, user) => {
-    console.log("[반응 감지]", {
-        guildId: reaction.message.guildId,
-        channelId: reaction.message.channelId,
-        emojiName: reaction.emoji.name,
-        emojiId: reaction.emoji.id,
-        count: reaction.count,
-        userId: user.id
-    });
-});
 // ==========================================
 // 로그인 전 설정 확인
 // ==========================================
@@ -361,6 +362,6 @@ if (!token) {
 }
 
 client.login(token).catch(error => {
-    console.error("❌ 디스코드 로그인 실패:", error);
+    console.error("❌ 디스코드 로그인 실패:", safeError(error));
     process.exit(1);
 });

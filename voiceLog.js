@@ -1,3 +1,4 @@
+const safeError = require("./safeError");
 const { EmbedBuilder, Events, ChannelType } = require("discord.js");
 const guildConfig = require("./guildConfig.json");
 
@@ -52,7 +53,7 @@ module.exports = function setupVoiceLog(client) {
 
             await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
         } catch (error) {
-            console.error(`[VoiceLog] ${guild.id} 로그 전송 실패:`, error);
+            console.error(`[VoiceLog] ${guild.id} 로그 전송 실패:`, safeError(error));
         }
     });
 };

@@ -1,3 +1,4 @@
+const safeError = require("./safeError");
 const { Events, PermissionFlagsBits } = require("discord.js");
 const config = require("./relayConfig.json");
 
@@ -26,7 +27,7 @@ module.exports = function setupChatRelay(client) {
                 client.channels.fetch(config.targetChannelId)
             ]);
             if (!source?.guild || !source.isTextBased() || !target?.guild || !target.isSendable()) {
-                throw new Error("Invalid source or destination channel");
+                throw Object.assign(new Error("Invalid source or destination channel"), { code: "RELAY_CONFIG_INVALID" });
             }
             const sourceMe = source.guild.members.me || await source.guild.members.fetchMe();
             const targetMe = target.guild.members.me || await target.guild.members.fetchMe();
@@ -40,7 +41,7 @@ module.exports = function setupChatRelay(client) {
                 canRead, canSend, allowedUsers: users.size
             });
         } catch (error) {
-            console.error("[ChatRelay] Ready check failed:", error.message);
+            console.error("[ChatRelay] Ready check failed:", safeError(error));
         }
     });
 
@@ -56,7 +57,14 @@ module.exports = function setupChatRelay(client) {
         queue = queue.then(async () => {
             const target = await client.channels.fetch(config.targetChannelId);
             if (!target?.guild || !target.isSendable()) {
-                throw new Error("Destination channel is unavailable");
+                throw Object.assign(new Error("Destination channel is unavailable"), { code: "RELAY_TARGET_UNAVAILABLE" });
+            }
+            const me = target.guild.members.me || await target.guild.members.fetchMe();
+            if (!target.permissionsFor(me)?.has([
+                PermissionFlagsBits.ViewChannel,
+                target.isThread() ? PermissionFlagsBits.SendMessagesInThreads : PermissionFlagsBits.SendMessages
+            ])) {
+                throw Object.assign(new Error("Destination permissions missing"), { code: "RELAY_PERMISSION_MISSING" });
             }
             await target.send({
                 content,
@@ -64,14 +72,14 @@ module.exports = function setupChatRelay(client) {
             });
             console.log("[ChatRelay] Sent:", message.id, "->", target.id);
         }).catch(async error => {
-            console.error("[ChatRelay] Send failed:", error.message);
+            console.error("[ChatRelay] Send failed:", safeError(error));
             try {
                 await message.reply({
                     content: "메시지 전달 실패: 대상 채널 및 봇 권한을 확인하세요.",
                     allowedMentions: { parse: [], repliedUser: false }
                 });
             } catch (replyError) {
-                console.error("[ChatRelay] Error reply failed:", replyError.message);
+                console.error("[ChatRelay] Error reply failed:", safeError(replyError));
             }
         });
     });

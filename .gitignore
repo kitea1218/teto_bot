@@ -1,3 +1,7 @@
 node_modules/
 .env
 config.json
+.env.*
+!.env.example
+starboard-data.json
+starboard-data.json.tmp
