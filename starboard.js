@@ -1,3 +1,4 @@
+const safeError = require('./safeError');
 const { Events, PermissionFlagsBits, ChannelType, Routes } = require('discord.js');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,17 +18,27 @@ module.exports = function setupStarboard(client) {
     let posted;
     try {
         const saved = JSON.parse(fs.readFileSync(statePath, 'utf8'));
-        if (!Array.isArray(saved)) throw new Error('Invalid starboard state');
+        if (!Array.isArray(saved)) throw Object.assign(new Error('Invalid starboard state'), { code: 'STARBOARD_STATE_INVALID' });
         posted = new Set(saved);
     } catch (error) {
         if (error.code !== 'ENOENT') {
-            console.error('[Starboard] Failed to load state; feature disabled:', error);
+            console.error('[Starboard] Failed to load state; feature disabled:', safeError(error));
             return;
         }
         posted = new Set();
     }
-    const pending = new Set();
+    // 메시지별 대기열: 두 이벤트 경로는 유지하되 동시에 같은 메시지를 조회하지 않음.
+    const pending = new Map();
+    const configuredEmojis = new Map();
     for (const [guildId, entry] of Object.entries(guildConfig)) {
+        if (entry.starboard?.enabled) {
+            const config = entry.starboard;
+            const configured = Array.isArray(config.emojis) ? config.emojis : [config.emoji];
+            configuredEmojis.set(guildId, new Set(configured.filter(e => typeof e === 'string' && e.trim()).map(e => {
+                const value = e.trim();
+                return /^<a?:[^:]+:(\d+)>$/.exec(value)?.[1] || value;
+            })));
+        }
         if (entry.starboard?.enabled) console.log(`[Starboard] enabled guild=${guildId} channel=${entry.starboard.channelId} emojis=${JSON.stringify(entry.starboard.emojis || [entry.starboard.emoji])} threshold=${entry.starboard.threshold}`);
     }
     console.log('[Starboard] v4: all message-capable guild channels supported');
@@ -37,22 +48,20 @@ module.exports = function setupStarboard(client) {
         fs.renameSync(`${statePath}.tmp`, statePath);
     }
 
-    // Both gateway and high-level events use the same handler; pending prevents duplicate posts.
-    async function handleReaction(data, eventSource) {
+    // 두 이벤트 경로에서 전달된 같은 이모지 요청을 묶고, 조회 중 추가 반응은 다시 처리.
+    function enqueueReaction(data, eventSource) {
         const { guild_id: guildId, channel_id: channelId, message_id: messageId, emoji } = data;
         if (!guildId) return;
         const config = guildConfig[guildId]?.starboard;
         const log = reason => console.log(`[Starboard] guild=${guildId} channel=${channelId} message=${messageId}: ${reason}`);
         if (!config?.enabled) {
-            log('No enabled configuration for this guild');
             return;
         }
         if (config.debug) log(`${eventSource} reaction received: ${emojiKey(emoji)}`);
         if (!config.channelId || !Number.isInteger(config.threshold) || config.threshold < 1) {
             log('Invalid channelId or threshold'); return;
         }
-        const configured = Array.isArray(config.emojis) ? config.emojis : [config.emoji];
-        const emojis = new Set(configured.filter(e => typeof e === 'string' && e.trim()).map(e => { const value = e.trim(); return /^<a?:[^:]+:(\d+)>$/.exec(value)?.[1] || value; }));
+        const emojis = configuredEmojis.get(guildId);
         const reactedEmoji = emojiKey(emoji);
         if (!emojis.has(reactedEmoji)) {
             if (config.debug) log(`Emoji mismatch: received=${reactedEmoji}; expected=${[...emojis].join(',')}`);
@@ -62,7 +71,30 @@ module.exports = function setupStarboard(client) {
         if (channelId === config.channelId) { if (config.debug) log('Target channel excluded'); return; }
         const key = `${guildId}:${messageId}`;
         if (posted.has(key)) { if (config.debug) log('Already posted'); return; }
-        let locked = false;
+        let queue = pending.get(key);
+        if (queue) {
+            queue.set(reactedEmoji, { channelId, reactedEmoji, log });
+            return;
+        }
+        queue = new Map([[reactedEmoji, { channelId, reactedEmoji, log }]]);
+        pending.set(key, queue);
+        // 같은 이벤트 루프에서 도착한 Gateway/Client 이벤트를 먼저 합침.
+        setImmediate(async () => {
+            try {
+                while (queue.size && !posted.has(key)) {
+                    const [emoji, request] = queue.entries().next().value;
+                    queue.delete(emoji);
+                    await handleReaction(guildId, messageId, config, key, request);
+                }
+            } catch (error) {
+                console.error('[Starboard] 반응 대기열 오류:', safeError(error));
+            } finally {
+                pending.delete(key);
+            }
+        });
+    }
+
+    async function handleReaction(guildId, messageId, config, key, { channelId, reactedEmoji, log }) {
         try {
             const source = await client.channels.fetch(channelId);
             if (!source || source.guildId !== guildId) { log('Invalid source channel'); return; }
@@ -115,9 +147,6 @@ module.exports = function setupStarboard(client) {
                 }
                 embed.fields.push({ name: '첨부파일', value });
             }
-            if (posted.has(key) || pending.has(key)) return;
-            pending.add(key);
-            locked = true;
             const emojiLabel = current.emoji.id
                 ? `<${current.emoji.animated ? 'a' : ''}:${current.emoji.name || 'emoji'}:${current.emoji.id}>`
                 : current.emoji.name;
@@ -127,25 +156,23 @@ module.exports = function setupStarboard(client) {
             });
             posted.add(key);
             log(`Posted to ${target.id}`);
-            try { save(); } catch (error) { console.error('[Starboard] Posted, but failed to persist state:', error); }
+            try { save(); } catch (error) { console.error('[Starboard] Posted, but failed to persist state:', safeError(error)); }
         } catch (error) {
-            console.error(`[Starboard] ${key}:`, error);
-        } finally {
-            if (locked) pending.delete(key);
+            console.error(`[Starboard] ${key}:`, safeError(error));
         }
     }
 
     client.ws.on('MESSAGE_REACTION_ADD', data => {
-        handleReaction(data, 'Gateway').catch(error => console.error('[Starboard] gateway handler:', error));
+        enqueueReaction(data, 'Gateway');
     });
     client.on(Events.MessageReactionAdd, reaction => {
         const message = reaction.message;
-        handleReaction({
+        enqueueReaction({
             guild_id: message.guildId || message.guild?.id || message.channel?.guildId,
             channel_id: message.channelId,
             message_id: message.id,
             emoji: { id: reaction.emoji.id, name: reaction.emoji.name }
-        }, 'Client').catch(error => console.error('[Starboard] client handler:', error));
+        }, 'Client');
     });
 
     client.once(Events.ClientReady, async () => {
@@ -159,6 +186,11 @@ module.exports = function setupStarboard(client) {
                 if (!target?.isSendable()) {
                     console.error('[Starboard] Destination is not sendable:', config.channelId);
                     continue;
+                }
+                if (config.allowRestrictedSources === true) {
+                    console.warn('[Starboard] 보안 주의: 제한 채널 게시 허용 상태입니다. 원본 및 대상 채널의 열람 권한을 확인하세요.', {
+                        publicDestination: Boolean(publicTextChannel(target))
+                    });
                 }
                 const me = guild.members.me || await guild.members.fetchMe();
                 const permissions = target.permissionsFor(me);
@@ -178,7 +210,7 @@ module.exports = function setupStarboard(client) {
                     }
                 }
             } catch (error) {
-                console.error('[Starboard] startup check failed for guild', guildId, error);
+                console.error('[Starboard] startup check failed for guild', guildId, safeError(error));
             }
         }
     });
