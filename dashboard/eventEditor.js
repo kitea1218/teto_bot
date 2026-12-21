@@ -75,6 +75,10 @@ function eventEditor(root,guild,profile){
             o[k]=type==='checkbox'?a.checked:type==='number'?Number(a.value):a.value;
             updateSample();changed();
         };
+        if(!list&&['area','text'].includes(type)&&!['channel','role','ping','image','thumb'].includes(k)){
+            a.setAttribute('aria-label',title);
+            enableFormatTools(a,!['footer','label','cancel','mine','open','early','closed'].includes(k)||o===c.replies);
+        }
         return a;
     }
     function date(p,k,title){
