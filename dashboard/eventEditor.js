@@ -106,7 +106,7 @@ function eventEditor(root,guild,profile){
             array.push(isSquad?M.squad('보직 '+(array.length+1)):{title:'안내',body:'내용'});rebuild();
         }).disabled=c.fields.length+c.squads.length>=25||(isSquad&&array.length>=23);
     }
-    let side;
+    let side,raw=false;
     function draw(){
         const opened=[...root.querySelectorAll('details[open] summary')].map(x=>x.textContent);
         root.replaceChildren();
@@ -153,21 +153,26 @@ function eventEditor(root,guild,profile){
         side.replaceChildren();
         const box=add(side,'section',null,'example');
         const top=add(box,'div',null,'flex');add(top,'h2','Discord 미리보기');
+        button(top,raw?'서식 보기':'원문 보기',()=>{raw=!raw;preview()});
         button(top,'신청 초기화',changed);
+        function rich(p,tag,text,cls){
+            const node=add(p,tag,null,cls);
+            renderDiscord(node,text,raw);
+        }
         const user={id:'123456789012345678',username:'신청자'};
         function fmt(t,i){return M.fill(test,t,i,user).replaceAll('<@'+user.id+'>','@신청자')}
         const header=add(box,'div',null,'flex');
         if(profile?.avatar){const img=add(header,'img');img.src=profile.avatar;img.width=34;img.style.borderRadius='50%'}
         add(header,'strong','테토봇');add(header,'small','모의 신청');
-        add(box,'div',(c.ping?'<@&'+c.ping+'> ':'')+fmt(c.content));
+        rich(box,'div',(c.ping?'<@&'+c.ping+'> ':'')+fmt(c.content));
         const embed=add(box,'article');embed.style.borderColor=c.color;
         function picture(url,thumb){
             if(!url?.startsWith('blob:')&&!/^https:\/\//i.test(url))return;
             const img=add(embed,'img');img.referrerPolicy='no-referrer';img.src=url;
             if(thumb)img.className='thumb';
         }
-        picture(local.thumb?.url||c.thumb,true);add(embed,'h2',fmt(c.title));add(embed,'div',fmt(c.body));
-        function show(f,i){add(embed,'strong',fmt(f.title,i));add(embed,'div',fmt(f.body,i))}
+        picture(local.thumb?.url||c.thumb,true);rich(embed,'h2',fmt(c.title));rich(embed,'div',fmt(c.body));
+        function show(f,i){rich(embed,'div',fmt(f.title,i),'mdField');rich(embed,'div',fmt(f.body,i))}
         c.fields.forEach(f=>show(f,-1));c.squads.forEach(show);
         picture(local.image?.url||c.image,false);add(embed,'small',fmt(c.footer));
         const buttons=add(box,'div',null,'eventButtons');
@@ -180,7 +185,10 @@ function eventEditor(root,guild,profile){
         }
         c.squads.forEach((s,i)=>action(i,fmt(s.label,i),s.style));
         action('cancel',c.cancel,c.cancelStyle);action('mine',c.mine,c.mineStyle);
-        if(notice)add(box,'p',notice);
+        if(notice)rich(box,'div',notice,'mdReply');
+        const tips=block(box,'마크다운 사용법');
+        add(tips,'code','**굵게** · *기울임* · __밑줄__ · ~~취소선~~\n||스포일러|| · `코드` · [링크](https://discord.com)\n# 제목 · ## 소제목 · -# 작은 글씨\n> 인용 · - 목록 · 1. 번호 목록');
+        add(tips,'small','버튼과 하단 문구에는 서식을 적용하지 않아요. 실제 Discord 표시와 일부 다를 수 있어요.');
         const send=card(side,'공지 게시');
         const download=button(send,'이벤트 JSON 다운로드',()=>{
             const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c)],{type:'application/json'}));
