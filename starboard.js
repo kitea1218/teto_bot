@@ -31,7 +31,7 @@ module.exports = function setupStarboard(client) {
     const pending = new Map();
     const configuredEmojis = new Map();
     for (const [guildId, entry] of Object.entries(guildConfig)) {
-        if (entry.starboard?.enabled) {
+        if (entry.starboard) {
             const config = entry.starboard;
             const configured = Array.isArray(config.emojis) ? config.emojis : [config.emoji];
             configuredEmojis.set(guildId, new Set(configured.filter(e => typeof e === 'string' && e.trim()).map(e => {
@@ -150,6 +150,7 @@ module.exports = function setupStarboard(client) {
             const emojiLabel = current.emoji.id
                 ? `<${current.emoji.animated ? 'a' : ''}:${current.emoji.name || 'emoji'}:${current.emoji.id}>`
                 : current.emoji.name;
+            if (guildConfig[guildId]?.starboard !== config || !config.enabled) return;
             await target.send({
                 content: `${emojiLabel} **${current.count}** | <#${channelId}>`,
                 embeds: [embed], allowedMentions: { parse: [] }

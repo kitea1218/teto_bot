@@ -66,7 +66,7 @@ test('테토/태토 응답, 인증 닉네임 및 전송 오류 처리', async ()
             if (id === 'discord.js') return { ...discord, Client };
             if (id === 'dotenv') return { config() {} };
             if (id === 'axios') return { async get() { lookups++; return { data: { cachedUsername: 'RobloxUser' } }; } };
-            if (id === './dashboardProfile') return { setup() {} };
+            if (id === './dashboardSettings' || id === './dashboardProfile') return { setup() {} };
             if (id === './chatRelay') return () => () => false;
             if (['./starboard', './joinLeave', './voiceLog'].includes(id)) return () => {};
             return realRequire(id);
@@ -242,4 +242,26 @@ test('대시보드는 지정된 채널과 서버 이름, 인증 역할, 봇 사�
     assert.equal(p.avatar, avatar);
     assert.deepEqual(p.channels, { [settings.joinChannelId]: { guild: guildId, name: '입장' } });
     assert.ok(!JSON.stringify(p).includes(relayConfig.allowedUserIds[0]));
+});
+
+test('관리자 설정 변경 범위 및 채널 권한 검증', async () => {
+    const { build,validate } = require('../dashboardSettings');
+    const patch = {join:false,voice:true,threshold:7,auto:false,starId:'123456789012345678'};
+    const cfg = build(guildId,patch);
+    assert.equal(cfg.starboard.threshold,7);
+    assert.equal(cfg.joinEnabled,false);
+    assert.equal(cfg.autoReply,false);
+    assert.equal(settings.starboard.threshold,5);
+    assert.throws(()=>build(guildId,{threshold:0}));
+    assert.throws(()=>build(guildId,{allowedUserIds:[]}));
+    assert.throws(()=>build(guildId,{sourceId:patch.starId}));
+    assert.throws(()=>build('relay',{targetId:relayConfig.sourceChannelId}));
+    const channel = {guild:{id:guildId,members:{me:{}}},type:ChannelType.GuildText,permissionsFor:()=>({has:()=>true})};
+    const client={channels:{fetch:async()=>channel}};
+    await validate(client,guildId,cfg,patch);
+    channel.guild.id='123456789012345679';
+    await assert.rejects(validate(client,guildId,cfg,patch));
+    channel.guild.id=guildId;
+    channel.permissionsFor=()=>({has:()=>false});
+    await assert.rejects(validate(client,guildId,cfg,patch));
 });

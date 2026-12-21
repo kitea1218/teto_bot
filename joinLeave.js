@@ -29,6 +29,7 @@ async function getLogChannel(guild, type) {
         return null;
     }
 
+    if (settings[type + "Enabled"] === false) return null;
     const channelId = type === "join"
         ? settings.joinChannelId
         : settings.leaveChannelId;

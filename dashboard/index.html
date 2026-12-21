@@ -4,13 +4,14 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101115;color:#f5f5f8;font:16px/1.55 system-ui,sans-serif;color-scheme:dark}header{border-bottom:1px solid #303138;background:#16171c}main,header>div{width:min(1080px,92%);margin:auto}header>div,.flex,.row,nav{display:flex;align-items:center;gap:14px}header>div{height:72px;font-size:19px;font-weight:750}b.logo{background:#fc617c;color:#191017;font:bold 25px monospace;padding:4px 11px;border-radius:11px;transform:rotate(-6deg)}a{color:inherit;text-decoration:none}a:hover{color:#ff90a3}header a{margin-left:auto;font:14px monospace;color:#b4b5bf}main{padding:38px 0}h1{font-size:30px;letter-spacing:-1px;margin:0}h2{font-size:18px;margin:0 0 12px}small,#sync,footer{font-size:13px;color:#abaeba}button,select{background:#22232b;border:1px solid #393a44;border-radius:9px;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer}button:hover{background:#353640}button:disabled{opacity:.6}select{max-width:100%}.flex{justify-content:space-between;flex-wrap:wrap}#sync{margin:7px 0 26px}nav{border-bottom:1px solid #33343d;margin-bottom:24px;gap:24px}nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 0;color:#aaacb9;font-size:16px}nav button:hover{background:none;color:white}nav [aria-pressed=true]{color:#ff8498;border-color:#ff7089}#panel{display:grid;grid-template-columns:1.45fr 1fr;gap:20px;align-items:start}section{background:#191a20;border:1px solid #30313b;border-radius:16px;padding:22px;min-width:0}aside{display:grid;gap:18px;min-width:0}.row{padding:16px 0;border-top:1px solid #2b2c35;justify-content:space-between;flex-wrap:wrap}.row:last-child{padding-bottom:0}.row>div{flex:1;min-width:125px}i{background:#38242e;color:#ff879e;font:22px monospace;padding:9px;border-radius:11px;width:42px;text-align:center}code{display:block;color:#bcbeca;font:14px/1.7 monospace;overflow-wrap:anywhere}.tag{color:#70dfb6;font-size:14px;background:#17342c;padding:3px 9px;border-radius:8px}.off{color:#bac0cd;background:#30323b}.copy{padding:6px 10px;color:#d8dae4}p{font-size:14px;color:#ffcc83;background:#32291f;padding:13px;border-radius:10px;margin:18px 0 0}footer{margin-top:24px}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#f8f8fb;color:#111;padding:10px 20px;border-radius:12px}#toast:empty{display:none}@media(max-width:780px){#panel{grid-template-columns:1fr}main{padding:24px 0}section{padding:16px}header a{font-size:12px}h1{font-size:25px}.row{gap:9px}i{display:none}nav{gap:18px}}
 #avatar{width:42px;height:42px;border-radius:50%;object-fit:cover}#profile{color:#b6bbc8;font-size:14px;margin-bottom:10px}#profile button{margin-right:8px}#profileText{overflow-wrap:anywhere}.row>div,select{overflow-wrap:anywhere}select{max-width:min(390px,85vw)}.name{color:#ff9bad;font-weight:600}header>div{gap:9px}
+input,textarea{font:inherit;color:inherit;background:#121318;border:1px solid #3d3e49;border-radius:8px;padding:10px;min-width:0}input[type=checkbox]{appearance:none;width:44px;height:25px;border-radius:16px;padding:3px;margin:0;cursor:pointer;background:#44454f;border:0}input[type=checkbox]:before{content:"";display:block;width:19px;height:19px;border-radius:50%;background:white;transition:transform .18s}input:checked{background:#dc4767}input:checked:before{transform:translateX(19px)}input[type=number]{width:90px}.changes{grid-column:1/-1}.primary{background:#ff8299;color:#191218;font-weight:bold}.primary:hover{background:#ffa4b6}.channel select,.channel input[type=text],textarea{width:100%;max-width:100%;margin:4px 0;font-size:15px}.channel{padding-bottom:14px}.channel .row{padding:12px 0}.links{display:flex;align-items:center;gap:16px;margin-top:4px;font-size:14px;color:#c9cbd7}.summary{color:#ff9bad;margin:12px 0;overflow-wrap:anywhere}.changes [role=status]{margin-top:12px;color:#c5c8d0;font-size:14px}textarea{font-family:monospace;resize:vertical;min-height:90px}label{cursor:pointer}button:disabled{cursor:default}#panel{grid-template-columns:repeat(auto-fit,minmax(min(100%,394px),1fr))}
 </style>
 <header><div><img id="avatar" hidden alt="테토봇 프로필"><b class="logo" id="fallback">T</b>테토봇<a href="https://github.com/kitea1218/teto_bot" target="_blank" rel="noopener">kitea1218/teto_bot</a></div></header>
 <main><div class="flex"><h1>서버 설정</h1><div class="flex"><select id="server" aria-label="서버 ID"></select><button id="refresh">새로고침</button></div></div>
 <div id="sync" role="status"></div>
 <div id="profile"><button id="load">봇 정보 불러오기</button><input type="file" id="file" accept=".json" hidden><button id="clear" hidden>연결 해제</button><span id="profileText" role="status"></span></div>
 <nav><button aria-pressed="true">채널 설정</button><button aria-pressed="false">채팅 중계</button></nav>
-<div id="panel"></div><footer>읽기 전용 · GitHub main의 설정값을 표시해요. 실제 봇 접속 상태와 채널 권한은 Discord에서 확인하세요.</footer></main>
+<div id="panel"></div><footer>GitHub 기본값에 불러온 봇 설정을 반영해 표시해요. 적용 후 최신 teto-profile.json을 다시 불러오세요.</footer></main>
 <div id="toast" role="status"></div>
 <script>
 const snapshot = {"guilds":{"1357899763701256253":{"verifiedRoleId":"1528618176739414089","joinChannelId":"1566775942062411776","leaveChannelId":"1566775942062411776","starboard":{"enabled":true,"channelId":"1583035792828276756","emojis":["1498002570264711238","1498002590733172908"],"threshold":5,"debug":true,"allowRestrictedSources":true},"voiceLog":{"enabled":true,"channelId":"1497046562290012273","ignoreBots":true}}},"relay":{"enabled":true,"sourceChannelId":"1583179704645583120","targetChannelId":"1357899763701256256","allowedCount":1}};
@@ -48,12 +49,13 @@ $('file').onchange=async()=>{
         if(f.size>1000000)throw Error();
         const p=JSON.parse(await f.text());
         showProfile(p);
+        confirmed.clear();drafts.clear();render();
         try{localStorage.setItem(key,JSON.stringify(p))}
         catch{$('profileText').textContent='현재 탭에서만 표시 중'}
     }catch{$('profileText').textContent='테토봇이 만든 teto-profile.json을 선택하세요.'}
     $('file').value='';
 };
-$('clear').onclick=()=>{localStorage.removeItem(key);showProfile(null)};
+$('clear').onclick=()=>{localStorage.removeItem(key);confirmed.clear();drafts.clear();showProfile(null)};
 function el(parent,tag,value,cls){
     const node=document.createElement(tag);
     if(value!=null) node.textContent=value;
@@ -99,38 +101,128 @@ function item(parent,title,id,guild,icon='#'){
         link.target='_blank';link.rel='noopener';
     }
 }
-function render(){
-    const root=$('panel');root.replaceChildren();
-    const id=$('server').value, cfg=data.guilds[id]||{}, relay=data.relay;
-    $('server').hidden=!!tab;
-    if(tab){
-        const channels=card(root,'채팅 중계 경로');
-        item(channels,'입력 채널',relay.sourceChannelId);
-        item(channels,'전송 채널',relay.targetChannelId);
-        const summary=card(root,'공통 중계 설정');
-        info(summary,'중계 사용',relay.enabled===true);
-        info(summary,'허용 사용자',relay.allowedCount+'명');
-        info(summary,'멘션 알림',false);
-        return;
+const drafts=new Map();
+const confirmed=new Map();
+function editor(id,cfg,r){
+    const scope=tab?'relay':id;
+    const s=cfg.starboard||{},v=cfg.voiceLog||{};
+    const baseline=tab?{relay:!!r.enabled,sourceId:r.sourceChannelId,targetId:r.targetChannelId}:
+        {join:cfg.joinEnabled!==false,leave:cfg.leaveEnabled!==false,auto:cfg.autoReply!==false,
+        rover:cfg.roverEnabled!==false,star:!!s.enabled,voice:!!v.enabled,ignore:v.ignoreBots!==false,
+        restricted:!!s.allowRestrictedSources,debug:!!s.debug,threshold:s.threshold||5,
+        joinId:cfg.joinChannelId,leaveId:cfg.leaveChannelId,starId:s.channelId,voiceId:v.channelId};
+    const saved=profile?.overrides?.[scope]||{};
+    for(const k of Object.keys(baseline)) if(Object.hasOwn(saved,k)) baseline[k]=saved[k];
+    Object.assign(baseline,confirmed.get(scope));
+    const patch=drafts.get(scope)||{};
+    drafts.set(scope,patch);
+    const get=k=>patch[k]??baseline[k];
+    const root=$('panel');
+    const channels=card(root,tab?'중계 채널':'알림 채널');
+    const options=card(root,tab?'중계 설정':'기능 설정');
+    const controls=card(root,'변경 내용');
+    controls.className='changes';
+    const note=el(controls,'div',tab?'봇 소유자가 관리자 권한이 있는 서버에서 실행하세요.':'선택한 서버의 관리자 전용 채널에 명령을 붙여넣으세요.');
+    const summary=el(controls,'div',null,'summary');
+    const output=el(controls,'textarea');
+    output.readOnly=true;output.setAttribute('aria-label','적용 명령');
+    const actions=el(controls,'div',null,'flex');
+    const reset=el(actions,'button','변경 취소');
+    const copy=el(actions,'button','적용 명령 복사','primary');
+    const done=el(actions,'button','봇 적용 확인 후 화면에 반영');
+    done.hidden=true;
+    done.onclick=()=>{
+        confirmed.set(scope,{...confirmed.get(scope),...patch});
+        drafts.delete(scope);render();
+    };
+    if(confirmed.has(scope))el(controls,'small','이번 탭에서 직접 확인한 변경값을 표시 중입니다. 실제 설정과 대조하려면 최신 봇 정보 파일을 불러오세요.');
+    const status=el(controls,'div');status.setAttribute('role','status');
+    const labels={};
+    function update(){
+        done.hidden=true;
+        const keys=Object.keys(patch);
+        const invalid=keys.some(k=>k.endsWith('Id')&&!valid(patch[k])) ||
+            (tab&&get('relay')&&get('sourceId')===get('targetId')) ||
+            (!tab&&(!Number.isInteger(get('threshold'))||get('threshold')<1||get('threshold')>999));
+        copy.disabled=!keys.length||invalid; reset.disabled=!keys.length;
+        output.hidden=copy.disabled;
+        output.value=copy.disabled?'':'!테토설정 '+scope+' '+JSON.stringify(patch);
+        summary.textContent=keys.map(k=>labels[k]+' · '+(typeof patch[k]==='boolean'?(patch[k]?'켜기':'끄기'):patch[k])).join('   /   ');
+        status.textContent=invalid?'채널 ID, 중계 경로 또는 반응 기준을 확인하세요.':keys.length?'봇의 완료 답변을 받기 전까지 적용 대기 상태예요.':'변경한 항목이 없어요.';
+        warning.hidden=tab||!get('star')||!get('restricted');
     }
-    if(!valid(id)){el(root,'section','설정된 서버가 없어요.');return}
-    const star=cfg.starboard||{}, voice=cfg.voiceLog||{};
-    const channels=card(root,'알림 채널');
-    item(channels,'멤버 입장',cfg.joinChannelId,id);
-    item(channels,'멤버 퇴장',cfg.leaveChannelId,id);
-    item(channels,'별보드',star.channelId,id,'☆');
-    item(channels,'음성 활동 로그',voice.channelId,id,'♫');
-    const side=el(root,'aside');
-    const board=card(side,'별보드');
-    info(board,'자동 게시',!!star.enabled);
-    info(board,'반응 기준',star.threshold==null?'미설정':star.threshold+'개');
-    info(board,'제한 채널 포함',star.allowRestrictedSources===true);
-    info(board,'디버그 로그',!!star.debug);
-    if(star.enabled && star.allowRestrictedSources===true) el(board,'p','비공개 채널의 메시지도 별보드에 게시될 수 있어요.');
-    const other=card(side,'음성 로그 및 인증');
-    info(other,'음성 활동 기록',!!voice.enabled);
-    info(other,'봇 제외',voice.ignoreBots!==false);
-    item(other,'RoVer 인증 역할',cfg.verifiedRoleId,null,'@');
+    function set(k,value){
+        if(value===baseline[k]) delete patch[k];else patch[k]=value;
+        update();
+    }
+    function toggle(parent,k,title){
+        labels[k]=title;
+        const row=el(parent,'label',null,'row');
+        el(row,'span',title);
+        const input=el(row,'input');input.type='checkbox';input.checked=get(k);
+        input.setAttribute('role','switch');
+        input.onchange=()=>set(k,input.checked);
+    }
+    function channel(k,title,toggleKey){
+        labels[k]=title+' 채널';
+        const wrap=el(channels,'div',null,'channel');
+        if(toggleKey)toggle(wrap,toggleKey,title);else el(wrap,'h2',title);
+        const select=el(wrap,'select');select.setAttribute('aria-label',title+' 채널 선택');
+        select.append(new Option('채널 ID 직접 입력',''));
+        for(const [cid,c] of Object.entries(profile?.channels||{})){
+            if(!valid(cid)||(!tab&&c.guild!==id))continue;
+            select.append(new Option((tab?(profile.servers[c.guild]||c.guild)+' · ':'')+'#'+c.name,cid));
+        }
+        select.value=get(k)||'';
+        if(select.selectedIndex<0)select.value='';
+        select.hidden=select.options.length===1;
+        const field=el(wrap,'input');field.type='text';field.inputMode='numeric';field.placeholder='Discord 채널 ID';
+        field.setAttribute('aria-label',title+' 채널 ID');field.value=get(k)||'';
+        select.onchange=()=>{field.value=select.value;set(k,field.value);if(!field.value)field.focus()};
+        field.oninput=()=>{const cid=field.value.trim();select.value=cid;if(select.selectedIndex<0)select.value='';set(k,cid)};
+        const links=el(wrap,'div',null,'links');
+        function refreshLinks(){
+            links.replaceChildren();
+            const cid=field.value.trim();if(!valid(cid))return;
+            const btn=el(links,'button','ID 복사','copy');
+            btn.onclick=async()=>{try{await navigator.clipboard.writeText(cid);btn.textContent='복사 완료'}catch{field.select()}};
+            const gid=tab?profile?.channels[cid]?.guild:id;
+            if(valid(gid)){
+                const link=el(links,'a','Discord에서 열기');link.href='https://discord.com/channels/'+gid+'/'+cid;
+                link.rel='noopener';link.target='_blank';
+            }
+        }
+        field.addEventListener('input',refreshLinks);select.addEventListener('change',refreshLinks);refreshLinks();
+    }
+    if(tab){
+        channel('sourceId','입력');channel('targetId','전송');
+        toggle(options,'relay','채팅 중계');info(options,'허용 사용자',r.allowedCount+'명');info(options,'멘션 알림',false);
+    }else{
+        channel('joinId','멤버 입장','join');channel('leaveId','멤버 퇴장','leave');
+        channel('starId','별보드','star');channel('voiceId','음성 활동 로그','voice');
+        toggle(options,'auto','테토·태토 자동 응답');toggle(options,'rover','RoVer 인증 시 닉네임 변경');
+        item(options,'인증 역할',cfg.verifiedRoleId,null,'@');
+        toggle(options,'ignore','음성 로그에서 봇 제외');
+        toggle(options,'restricted','별보드에 제한 채널 포함');toggle(options,'debug','별보드 디버그 로그');
+        labels.threshold='별보드 반응 기준';
+        const row=el(options,'label',null,'row');el(row,'span',labels.threshold);
+        const count=el(row,'input');count.type='number';count.min=1;count.max=999;count.value=get('threshold');
+        count.oninput=()=>set('threshold',Number(count.value));
+    }
+    const warning=el(options,'p','제한 채널의 메시지도 별보드로 공개될 수 있어요.');
+    reset.onclick=()=>{drafts.delete(scope);render()};
+    copy.onclick=async()=>{
+        done.hidden=false;
+        try{await navigator.clipboard.writeText(output.value);status.textContent='복사 완료 · Discord에 붙여넣고 봇의 답변을 확인하세요.'}
+        catch{output.select();status.textContent='선택한 명령을 직접 복사하세요.'}
+    };
+    update();
+}
+function render(){
+    $('panel').replaceChildren();
+    const id=$('server').value;
+    $('server').hidden=!!tab;
+    if(tab||valid(id))editor(id,data.guilds[id]||{},data.relay);
 }
 function display(next){
     const old=$('server').value;

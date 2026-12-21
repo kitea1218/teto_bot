@@ -11,7 +11,7 @@ async function collect(client, settings = guilds, route = relay) {
         format: 'teto-profile-v1',
         updated: new Date().toISOString(),
         avatar: client.user.displayAvatarURL({ size: 128, forceStatic: false }),
-        servers: {}, channels: {}, roles: {}
+        servers: {}, channels: {}, roles: {}, overrides: require('./dashboardSettings').snapshot()
     };
     const ids = new Set([route.sourceChannelId, route.targetChannelId]);
     for (const [id, cfg] of Object.entries(settings)) {
@@ -31,6 +31,11 @@ async function collect(client, settings = guilds, route = relay) {
         if (channel?.guild && channel.name) {
             profile.servers[channel.guild.id] = channel.guild.name;
             profile.channels[id] = { name: channel.name, guild: channel.guild.id };
+        }
+    }
+    for (const c of client.channels.cache.values()) {
+        if (c.guild && profile.servers[c.guild.id] && [0,5].includes(c.type) && c.viewable) {
+            profile.channels[c.id] = { name: c.name, guild: c.guild.id };
         }
     }
     return profile;
@@ -61,6 +66,8 @@ function setup(client) {
     }
     client.once(Events.ClientReady, () => {
         save();
+        client.on('tetoSettingsUpdated', schedule);
+        client.on(Events.ChannelCreate, schedule);
         for (const event of [Events.GuildUpdate, Events.ChannelUpdate, Events.ThreadUpdate,
             Events.GuildRoleUpdate, Events.ChannelDelete, Events.GuildDelete, Events.GuildCreate]) {
             client.on(event, schedule);

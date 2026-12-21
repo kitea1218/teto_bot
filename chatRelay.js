@@ -8,19 +8,19 @@ module.exports = function setupChatRelay(client) {
     const users = new Set(Array.isArray(config.allowedUserIds)
         ? config.allowedUserIds.filter(isId)
         : []);
-    const active = config.enabled === true
+    const active = () => config.enabled === true
         && isId(config.sourceChannelId)
         && isId(config.targetChannelId)
         && config.sourceChannelId !== config.targetChannelId
         && users.size > 0;
-    const isSource = channelId => active && channelId === config.sourceChannelId;
+    const isSource = channelId => active() && channelId === config.sourceChannelId;
 
-    if (!active) {
+    if (!active()) {
         console.log("[ChatRelay] " + (config.enabled ? "Invalid configuration; disabled" : "Disabled"));
-        return isSource;
     }
 
     client.once(Events.ClientReady, async () => {
+        if (!active()) return;
         try {
             const [source, target] = await Promise.all([
                 client.channels.fetch(config.sourceChannelId),
@@ -52,10 +52,11 @@ module.exports = function setupChatRelay(client) {
             || !isSource(message.channelId) || !users.has(message.author.id)) return;
 
         const content = message.content;
-        if (!content?.trim()) return;
+        if (!content?.trim() || content.trimStart().startsWith("!테토설정")) return;
+        const destination = config.targetChannelId;
 
         queue = queue.then(async () => {
-            const target = await client.channels.fetch(config.targetChannelId);
+            const target = await client.channels.fetch(destination);
             if (!target?.guild || !target.isSendable()) {
                 throw Object.assign(new Error("Destination channel is unavailable"), { code: "RELAY_TARGET_UNAVAILABLE" });
             }
@@ -66,6 +67,7 @@ module.exports = function setupChatRelay(client) {
             ])) {
                 throw Object.assign(new Error("Destination permissions missing"), { code: "RELAY_PERMISSION_MISSING" });
             }
+            if (!isSource(message.channelId) || destination !== config.targetChannelId) return;
             await target.send({
                 content,
                 allowedMentions: { parse: [], repliedUser: false }
