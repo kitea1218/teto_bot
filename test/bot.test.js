@@ -66,7 +66,7 @@ test('테토/태토 응답, 인증 닉네임 및 전송 오류 처리', async ()
             if (id === 'discord.js') return { ...discord, Client };
             if (id === 'dotenv') return { config() {} };
             if (id === 'axios') return { async get() { lookups++; return { data: { cachedUsername: 'RobloxUser' } }; } };
-            if (id === './dashboardSettings' || id === './dashboardProfile') return { setup() {} };
+            if (id === './events' || id === './dashboardSettings' || id === './dashboardProfile') return { setup() {} };
             if (id === './chatRelay') return () => () => false;
             if (['./starboard', './joinLeave', './voiceLog'].includes(id)) return () => {};
             return realRequire(id);

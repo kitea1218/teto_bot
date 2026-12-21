@@ -52,7 +52,7 @@ module.exports = function setupChatRelay(client) {
             || !isSource(message.channelId) || !users.has(message.author.id)) return;
 
         const content = message.content;
-        if (!content?.trim() || content.trimStart().startsWith("!테토설정")) return;
+        if (!content?.trim() || /^!테토(설정|이벤트)/.test(content.trimStart())) return;
         const destination = config.targetChannelId;
 
         queue = queue.then(async () => {
