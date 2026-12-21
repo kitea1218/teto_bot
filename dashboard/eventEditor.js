@@ -64,9 +64,16 @@ function eventEditor(root,guild,profile){
         if(list)for(const [value,name] of list)a.append(new Option(name,value));
         else if(type!=='area')a.type=type;
         if(type==='checkbox')a.checked=o[k];else a.value=o[k]??'';
+        const sample=o===c.replies?add(p,'div',null,'responseSample'):null;
+        function updateSample(){
+            if(!sample)return;
+            sample.replaceChildren();
+            renderDiscord(sample,M.fill(M.init(c),o[k],0,{id:'123456789012345678',username:'신청자'},1).replaceAll('<@123456789012345678>','@신청자'));
+        }
+        updateSample();
         a.oninput=()=>{
             o[k]=type==='checkbox'?a.checked:type==='number'?Number(a.value):a.value;
-            changed();
+            updateSample();changed();
         };
         return a;
     }

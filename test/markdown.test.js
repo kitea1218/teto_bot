@@ -28,3 +28,10 @@ test('스포일러 전환 및 안전한 링크만 허용',()=>{
     assert.equal(n.find('img').length,0);assert.equal(n.find('a').length,1);
     const span=n.find('span')[0];span.onclick();assert.ok(span.classList.has('shown'));
 });
+test('줄바꿈을 감싼 굵은 글씨와 중첩 끝 기호를 처리',()=>{
+    const n=show('**1소대\n2소대**\n**신청 *필수***\n__역할__');
+    assert.equal(n.find('b').length,3);
+    assert.equal(n.find('em')[0].children.join(''),'필수');
+    assert.equal(n.find('u')[0].children.join(''),'역할');
+    assert.equal(n.find('*').flatMap(x=>x.children).filter(x=>typeof x==='string').join(''),'1소대2소대신청 필수역할');
+});

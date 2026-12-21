@@ -8,48 +8,70 @@ function renderDiscord(parent, source, raw=false) {
         return node;
     };
     if(raw){parent.textContent=source;return}
-    const tags={'***':'b','**':'b','*':'em','_':'em','__':'u','~~':'s','||':'span'};
-    function inline(p,s,depth=0){
-        if(depth>10){p.append(s);return}
-        const tokens=/\\[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]|`+|\[([^\]\n]{1,512})\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>]+|\*{1,3}|__?|~~|\|\|/gi;
-        let at=0,m;
-        while((m=tokens.exec(s))){
-            const t=m[0],start=tokens.lastIndex;
-            if(t==='_'&&/\w/.test(s[m.index-1]||''))continue;
-            if(t[0]==='\\'){
-                p.append(s.slice(at,m.index)+t[1]);at=start;continue;
+    // 줄마다 별도로 닫지 않고 문단 전체에서 여는 기호와 닫는 기호를 짝짓는다.
+    function tokenize(s,stack){
+        const parts=[];
+        const tokens=/\\[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]|(`+)(.+?)\1|\[([^\]\n]{1,512})\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>*|]+|\*+|_+|~~|\|\|/gi;
+        let pos=0;
+        for(const match of s.matchAll(tokens)){
+            const [t,ticks,code,label,href]=match;
+            if(match.index>pos)parts.push(s.slice(pos,match.index));
+            pos=match.index+t.length;
+            if(t.startsWith('\\')){parts.push(t.slice(1));continue}
+            if(ticks){parts.push({code});continue}
+            if(href||/^https?:/i.test(t)){
+                try{
+                    const url=new URL(href||t);
+                    if(['https:','http:'].includes(url.protocol)){
+                        parts.push({href:url.href,label:label||t});continue;
+                    }
+                }catch{}
+                parts.push(t);continue;
             }
-            if(m[2]||/^https?:/i.test(t)){
-                let url;
-                try{url=new URL(m[2]||t)}catch{continue}
-                if(!['https:','http:'].includes(url.protocol))continue;
-                p.append(s.slice(at,m.index));
-                const a=make(p,'a');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.title=url.href;
-                a.textContent=m[1]||t;at=start;continue;
-            }
-            let end=s.indexOf(t,start);
-            while(end>=0&&s[end-1]==='\\'&&t[0]!=='`')end=s.indexOf(t,end+t.length);
-            if(end<=start)continue;
-            p.append(s.slice(at,m.index));
-            const body=s.slice(start,end);
-            if(t[0]==='`')make(p,'code').textContent=body;
-            else{
-                let child=make(p,tags[t]);
-                if(t==='***')child=make(child,'em');
-                if(t==='||'){
-                    child.className='spoiler';child.tabIndex=0;child.setAttribute('role','button');
-                    child.setAttribute('aria-label','스포일러 열기');
-                    child.onclick=()=>{child.classList.toggle('shown');child.setAttribute('aria-label',child.classList.contains('shown')?'스포일러 닫기':'스포일러 열기')};
-                    child.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();child.click()}};
+            if(t==='_'&&/\w/.test(s[match.index-1]||'')&&/\w/.test(s[pos]||'')){parts.push(t);continue}
+            let rest=t;
+            while(rest){
+                const top=stack.at(-1);
+                if(top&&rest.startsWith(top.mark)){
+                    top.paired=true;stack.pop();parts.push({close:true});
+                    rest=rest.slice(top.mark.length);continue;
                 }
-                inline(child,body,depth+1);
+                if(stack.length>=16){parts.push(rest);break}
+                const mark=rest.slice(0,2),open={mark};
+                stack.push(open);parts.push(open);rest=rest.slice(mark.length);
             }
-            at=tokens.lastIndex=end+t.length;
         }
-        p.append(s.slice(at));
+        if(pos<s.length)parts.push(s.slice(pos));
+        return parts;
+    }
+    function wrap(p,mark){
+        const child=make(p,mark==='**'?'b':mark==='__'?'u':mark==='~~'?'s':mark==='||'?'span':'em');
+        if(mark==='||'){
+            child.className='spoiler';child.tabIndex=0;child.setAttribute('role','button');
+            child.setAttribute('aria-label','스포일러 열기');
+            child.onclick=()=>{child.classList.toggle('shown');child.setAttribute('aria-label',child.classList.contains('shown')?'스포일러 닫기':'스포일러 열기')};
+            child.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();child.click()}};
+        }
+        return child;
+    }
+    function inline(row,parts,active){
+        const parents=[row];
+        for(const mark of active)parents.push(wrap(parents.at(-1),mark));
+        for(const part of parts){
+            const p=parents.at(-1);
+            if(typeof part==='string')p.append(part);
+            else if(part.code)make(p,'code').textContent=part.code;
+            else if(part.href){
+                const a=make(p,'a');a.href=part.href;a.target='_blank';a.rel='noopener noreferrer';
+                a.title=part.href;a.textContent=part.label;
+            }else if(part.close){active.pop();parents.pop()}
+            else if(part.paired){active.push(part.mark);parents.push(wrap(p,part.mark))}
+            else p.append(part.mark);
+        }
     }
     let quote=false;
     function lines(text){
+        const stack=[],rows=[],active=[];
         for(let line of text.split('\n')){
             if(line.startsWith('>>> ')){quote=true;line=line.slice(4)}
             const row=make(parent,'div','mdLine');
@@ -68,8 +90,9 @@ function renderDiscord(parent, source, raw=false) {
                 make(row,'span').textContent=list[2].length===1?'• ':list[2]+' ';
                 line=line.slice(list[0].length);
             }
-            inline(row,line);
+            rows.push([row,tokenize(line,stack)]);
         }
+        for(const [row,parts] of rows)inline(row,parts,active);
     }
     const fence=/```(?:[\w+-]*\n)?([\s\S]*?)```/g;
     let offset=0,match;
