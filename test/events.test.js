@@ -45,3 +45,34 @@ test('버튼 25개 제한 및 멘션 억제',()=>{
     assert.deepEqual(payload(event,true).allowedMentions.roles,[e.c.ping]);
     e.c.squads.push(M.squad('초과'));assert.throws(()=>M.validate(e.c));
 });
+
+const files=require('../eventFiles');
+const make=(name,bytes)=>({name,size:bytes.length,url:'https://cdn.discordapp.com/attachments/1/2/'+name,bytes});
+const png=Buffer.from('89504e470d0a1a0a','hex');
+const gif=Buffer.from('GIF89a');
+function parse(list){
+    return files.parse(list,async url=>new Response(list.find(a=>a.url===url.href).bytes));
+}
+test('JSON 순서와 무관한 배너·썸네일 게시 및 재시작 후 첨부 유지',async()=>{
+    const e=fixture();
+    e.c.imageFile='map.png';e.c.thumbFile='thumbnail.gif';
+    const result=await parse([make('thumbnail.gif',gif),make('event.json',JSON.stringify(e.c)),make('map.png',png)]);
+    e.media=result.names;
+    const first=payload(e,true).embeds[0];
+    assert.equal(first.image.url,'attachment://banner.png');
+    assert.equal(first.thumbnail.url,'attachment://thumbnail.gif');
+    files.retain(e,{attachments:result.files.map((f,i)=>({id:user(i).id,name:f.name,url:'https://cdn.discordapp.com/attachments/3/4/'+f.name+'?secret=test'}))});
+    const next=payload(JSON.parse(JSON.stringify(e)));
+    assert.equal(next.attachments.length,2);
+    assert.equal(next.embeds[0].image.url,'https://cdn.discordapp.com/attachments/3/4/banner.png');
+    assert.equal(next.embeds[0].thumbnail.url,'https://cdn.discordapp.com/attachments/3/4/thumbnail.gif');
+});
+test('기존 JSON과 HTTPS 호환, 파일 누락·중복·형식 오류 차단',async()=>{
+    const c=fixture().c;c.image='https://example.org/image.jpg';
+    const json=()=>make('event.json',JSON.stringify(c));
+    assert.equal((await parse([json()])).c.image,c.image);
+    assert.equal((await parse([json(),make('banner.png',png)])).names.image,'banner.png');
+    await assert.rejects(parse([json(),json()]));
+    await assert.rejects(parse([json(),make('banner.png',gif)]));
+    c.thumbFile='thumb.gif';await assert.rejects(parse([json()]));
+});
