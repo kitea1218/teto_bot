@@ -20,5 +20,29 @@
             "channelId": "1497046562290012273",
             "ignoreBots": true
         }
+    },
+    "1469364804173955247": {
+        "verifiedRoleId": "",
+        "roverApiKeyEnv": "ROVER_API_KEY_2",
+        "roverEnabled": false,
+        "joinEnabled": false,
+        "leaveEnabled": false,
+        "joinChannelId": "",
+        "leaveChannelId": "",
+        "starboard": {
+            "enabled": false,
+            "channelId": "",
+            "emojis": [
+                "⭐"
+            ],
+            "threshold": 5,
+            "debug": false,
+            "allowRestrictedSources": false
+        },
+        "voiceLog": {
+            "enabled": false,
+            "channelId": "",
+            "ignoreBots": true
+        }
     }
 }
