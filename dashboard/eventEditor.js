@@ -42,7 +42,6 @@ function eventEditor(root,guild,profile){
             if(!ext||!f.size||f.size>8*1024*1024){hint.textContent='8MiB 이하의 PNG, JPG, GIF, WebP 파일을 선택하세요.';return}
             const name=!pasted&&/^[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)$/i.test(f.name)&&
                 !/^(banner|thumbnail)\./i.test(f.name)?f.name:base+'.'+ext;
-            if(name===c[(k==='image'?'thumb':'image')+'File']){hint.textContent='배너와 썸네일의 파일명을 다르게 지정하세요.';return}
             reset();link.value=c[k]='';c[k+'File']=name;
             local[k]={url:URL.createObjectURL(f),name};
             show();
@@ -75,7 +74,7 @@ function eventEditor(root,guild,profile){
             o[k]=type==='checkbox'?a.checked:type==='number'?Number(a.value):a.value;
             updateSample();changed();
         };
-        if(!list&&['area','text'].includes(type)&&!['channel','role','ping','image','thumb'].includes(k)){
+        if(!list&&['area','text'].includes(type)&&!['channel','role','ping','image'].includes(k)){
             a.setAttribute('aria-label',title);
             enableFormatTools(a,!['footer','label','cancel','mine','open','early','closed'].includes(k)||o===c.replies);
         }
@@ -119,6 +118,8 @@ function eventEditor(root,guild,profile){
     }
     let side,raw=false;
     function draw(){
+        // 이전 초안과 프리셋의 썸네일은 새 공지에 포함하지 않는다.
+        delete c.thumb;delete c.thumbFile;
         const opened=[...root.querySelectorAll('details[open] summary')].map(x=>x.textContent);
         root.replaceChildren();
         const form=add(root,'section',null,'eventForm');
@@ -149,7 +150,7 @@ function eventEditor(root,guild,profile){
         date(main,'start','모집 시작 · 한국 시간 (비우면 즉시)');date(main,'end','모집 종료 · 한국 시간 (비우면 수동)');
         field(main,c,'content','일반 메시지','area');field(main,c,'ping','알림을 보낼 역할 ID · 선택');
         field(main,c,'title','임베드 제목');field(main,c,'body','본문','area');
-        field(main,c,'color','강조 색상','color');media(main,'image','배너','banner');media(main,'thumb','썸네일','thumbnail');
+        field(main,c,'color','강조 색상','color');media(main,'image','배너','banner');
         field(main,c,'footer','하단 문구');
         repeat(group('추가 필드'),c.fields,false);
         const squads=group('보직과 신청 버튼');field(squads,c,'wait','정원 초과 시 대기열 사용','checkbox');repeat(squads,c.squads,true);
@@ -177,15 +178,14 @@ function eventEditor(root,guild,profile){
         add(header,'strong','테토봇');add(header,'small','모의 신청');
         rich(box,'div',(c.ping?'<@&'+c.ping+'> ':'')+fmt(c.content));
         const embed=add(box,'article');embed.style.borderColor=c.color;
-        function picture(url,thumb){
+        function picture(url){
             if(!url?.startsWith('blob:')&&!/^https:\/\//i.test(url))return;
             const img=add(embed,'img');img.referrerPolicy='no-referrer';img.src=url;
-            if(thumb)img.className='thumb';
         }
-        picture(local.thumb?.url||c.thumb,true);rich(embed,'h2',fmt(c.title));rich(embed,'div',fmt(c.body));
+        rich(embed,'h2',fmt(c.title));rich(embed,'div',fmt(c.body));
         function show(f,i){rich(embed,'div',fmt(f.title,i),'mdField');rich(embed,'div',fmt(f.body,i))}
         c.fields.forEach(f=>show(f,-1));c.squads.forEach(show);
-        picture(local.image?.url||c.image,false);add(embed,'small',fmt(c.footer));
+        picture(local.image?.url||c.image);add(embed,'small',fmt(c.footer));
         const buttons=add(box,'div',null,'eventButtons');
         function action(k,t,style){
             const b=button(buttons,t,()=>{
@@ -207,7 +207,7 @@ function eventEditor(root,guild,profile){
         },'primary');
         try{M.validate(c);if(new Blob([JSON.stringify(c)]).size>100000)throw Error('파일 크기 초과')}
         catch(err){download.disabled=true;add(send,'p',err.message)}
-        const list=['teto-event.json',c.imageFile,c.thumbFile].filter(Boolean);
+        const list=['teto-event.json',c.imageFile].filter(Boolean);
         add(send,'code','함께 첨부할 파일\n'+list.join('\n'));
         add(send,'div','관리자 채널에서 위 파일을 모두 첨부하고 같은 메시지에 !테토이벤트 를 입력하세요. 공지는 즉시 게시되며 신청은 설정한 시간에 열려요.');
         add(send,'code','!테토이벤트 마감 메시지ID\n!테토이벤트 재개 메시지ID\n!테토이벤트 명단 메시지ID');
