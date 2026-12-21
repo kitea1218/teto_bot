@@ -66,6 +66,7 @@ test('테토/태토 응답, 인증 닉네임 및 전송 오류 처리', async ()
             if (id === 'discord.js') return { ...discord, Client };
             if (id === 'dotenv') return { config() {} };
             if (id === 'axios') return { async get() { lookups++; return { data: { cachedUsername: 'RobloxUser' } }; } };
+            if (id === './dashboardProfile') return { setup() {} };
             if (id === './chatRelay') return () => () => false;
             if (['./starboard', './joinLeave', './voiceLog'].includes(id)) return () => {};
             return realRequire(id);
@@ -229,4 +230,16 @@ test('입퇴장 임베드와 초대자 정보 유지', async () => {
     assert.equal(sent.length, 2);
     assert.equal(sent[0].embeds[0].toJSON().fields.find(f => f.name === '초대자').value, '<@123456789012345678>');
     assert.match(sent[1].embeds[0].toJSON().title, /퇴장/);
+});
+
+test('대시보드는 지정된 채널과 서버 이름, 인증 역할, 봇 사진만 수집', async () => {
+    const guild = { id: guildId, name: '테스트 서버', roles: { cache: new Map() } };
+    const channel = { guild, name: '입장', topic: '비공개 주제' };
+    const client = { user: { displayAvatarURL: () => avatar }, guilds: { cache: new Map([[guildId,guild]]) },
+        channels: { cache: new Map([[settings.joinChannelId,channel]]), async fetch() { throw Error(); } } };
+    const p = await require('../dashboardProfile').collect(client, { [guildId]: settings }, relayConfig);
+    assert.equal(p.servers[guildId],guild.name);
+    assert.equal(p.avatar, avatar);
+    assert.deepEqual(p.channels, { [settings.joinChannelId]: { guild: guildId, name: '입장' } });
+    assert.ok(!JSON.stringify(p).includes(relayConfig.allowedUserIds[0]));
 });

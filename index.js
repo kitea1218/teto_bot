@@ -335,6 +335,7 @@ setupVoiceLog(client);
 // 인기 메시지 자동 등록
 const setupStarboard = require("./starboard");
 setupStarboard(client);
+require("./dashboardProfile").setup(client);
 // ==========================================
 // 로그인 전 설정 확인
 // ==========================================

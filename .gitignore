@@ -5,3 +5,6 @@ config.json
 !.env.example
 starboard-data.json
 starboard-data.json.tmp
+
+teto-profile.json
+teto-profile.json.tmp

@@ -3,10 +3,12 @@
 <title>테토봇 대시보드</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101115;color:#f5f5f8;font:16px/1.55 system-ui,sans-serif;color-scheme:dark}header{border-bottom:1px solid #303138;background:#16171c}main,header>div{width:min(1080px,92%);margin:auto}header>div,.flex,.row,nav{display:flex;align-items:center;gap:14px}header>div{height:72px;font-size:19px;font-weight:750}b.logo{background:#fc617c;color:#191017;font:bold 25px monospace;padding:4px 11px;border-radius:11px;transform:rotate(-6deg)}a{color:inherit;text-decoration:none}a:hover{color:#ff90a3}header a{margin-left:auto;font:14px monospace;color:#b4b5bf}main{padding:38px 0}h1{font-size:30px;letter-spacing:-1px;margin:0}h2{font-size:18px;margin:0 0 12px}small,#sync,footer{font-size:13px;color:#abaeba}button,select{background:#22232b;border:1px solid #393a44;border-radius:9px;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer}button:hover{background:#353640}button:disabled{opacity:.6}select{max-width:100%}.flex{justify-content:space-between;flex-wrap:wrap}#sync{margin:7px 0 26px}nav{border-bottom:1px solid #33343d;margin-bottom:24px;gap:24px}nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 0;color:#aaacb9;font-size:16px}nav button:hover{background:none;color:white}nav [aria-pressed=true]{color:#ff8498;border-color:#ff7089}#panel{display:grid;grid-template-columns:1.45fr 1fr;gap:20px;align-items:start}section{background:#191a20;border:1px solid #30313b;border-radius:16px;padding:22px;min-width:0}aside{display:grid;gap:18px;min-width:0}.row{padding:16px 0;border-top:1px solid #2b2c35;justify-content:space-between;flex-wrap:wrap}.row:last-child{padding-bottom:0}.row>div{flex:1;min-width:125px}i{background:#38242e;color:#ff879e;font:22px monospace;padding:9px;border-radius:11px;width:42px;text-align:center}code{display:block;color:#bcbeca;font:14px/1.7 monospace;overflow-wrap:anywhere}.tag{color:#70dfb6;font-size:14px;background:#17342c;padding:3px 9px;border-radius:8px}.off{color:#bac0cd;background:#30323b}.copy{padding:6px 10px;color:#d8dae4}p{font-size:14px;color:#ffcc83;background:#32291f;padding:13px;border-radius:10px;margin:18px 0 0}footer{margin-top:24px}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#f8f8fb;color:#111;padding:10px 20px;border-radius:12px}#toast:empty{display:none}@media(max-width:780px){#panel{grid-template-columns:1fr}main{padding:24px 0}section{padding:16px}header a{font-size:12px}h1{font-size:25px}.row{gap:9px}i{display:none}nav{gap:18px}}
+#avatar{width:42px;height:42px;border-radius:50%;object-fit:cover}#profile{color:#b6bbc8;font-size:14px;margin-bottom:10px}#profile button{margin-right:8px}#profileText{overflow-wrap:anywhere}.row>div,select{overflow-wrap:anywhere}select{max-width:min(390px,85vw)}.name{color:#ff9bad;font-weight:600}header>div{gap:9px}
 </style>
-<header><div><b class="logo">T</b>테토봇<a href="https://github.com/kitea1218/teto_bot" target="_blank" rel="noopener">kitea1218/teto_bot</a></div></header>
+<header><div><img id="avatar" hidden alt="테토봇 프로필"><b class="logo" id="fallback">T</b>테토봇<a href="https://github.com/kitea1218/teto_bot" target="_blank" rel="noopener">kitea1218/teto_bot</a></div></header>
 <main><div class="flex"><h1>서버 설정</h1><div class="flex"><select id="server" aria-label="서버 ID"></select><button id="refresh">새로고침</button></div></div>
 <div id="sync" role="status"></div>
+<div id="profile"><button id="load">봇 정보 불러오기</button><input type="file" id="file" accept=".json" hidden><button id="clear" hidden>연결 해제</button><span id="profileText" role="status"></span></div>
 <nav><button aria-pressed="true">채널 설정</button><button aria-pressed="false">채팅 중계</button></nav>
 <div id="panel"></div><footer>읽기 전용 · GitHub main의 설정값을 표시해요. 실제 봇 접속 상태와 채널 권한은 Discord에서 확인하세요.</footer></main>
 <div id="toast" role="status"></div>
@@ -15,6 +17,43 @@ const snapshot = {"guilds":{"1357899763701256253":{"verifiedRoleId":"15286181767
 const $ = id => document.getElementById(id);
 let data=snapshot, tab=0, timer;
 const valid = id => typeof id==='string' && /^\d{17,20}$/.test(id);
+let profile;
+const key='teto-profile-v1';
+function showProfile(p){
+    if(p && (p.format!==key || !p.servers || !p.channels || !p.roles ||
+        !/^https:\/\/cdn\.discordapp\.com\/(avatars\/\d{17,20}\/(a_)?[a-f0-9]+|embed\/avatars\/\d+)\.(gif|png|webp|jpg)(\?size=\d+)?$/i.test(p.avatar) ||
+        !Number.isFinite(Date.parse(p.updated)))) throw Error();
+    profile=p;
+    $('clear').hidden=!p;
+    $('fallback').hidden=false;
+    const img=$('avatar');
+    img.hidden=true;
+    img.onload=()=>{ if(profile){img.hidden=false;$('fallback').hidden=true} };
+    if(p){
+        img.src=p.avatar;
+        let icon=document.querySelector('link[rel=icon]')||el(document.head,'link');
+        icon.rel='icon';icon.href=p.avatar;
+    }else{
+        img.removeAttribute('src');
+        document.querySelector('link[rel=icon]')?.remove();
+    }
+    $('profileText').textContent=p?'이 브라우저에 저장됨 · 봇 정보 '+new Date(p.updated).toLocaleString('ko-KR') :
+        'Dashcloud의 teto-profile.json을 선택하면 서버명, 채널명, 봇 사진이 표시돼요.';
+    display(data);
+}
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+    const f=$('file').files[0];if(!f)return;
+    try{
+        if(f.size>1000000)throw Error();
+        const p=JSON.parse(await f.text());
+        showProfile(p);
+        try{localStorage.setItem(key,JSON.stringify(p))}
+        catch{$('profileText').textContent='현재 탭에서만 표시 중'}
+    }catch{$('profileText').textContent='테토봇이 만든 teto-profile.json을 선택하세요.'}
+    $('file').value='';
+};
+$('clear').onclick=()=>{localStorage.removeItem(key);showProfile(null)};
 function el(parent,tag,value,cls){
     const node=document.createElement(tag);
     if(value!=null) node.textContent=value;
@@ -38,6 +77,13 @@ function item(parent,title,id,guild,icon='#'){
     el(row,'i',icon);
     const label=el(row,'div');
     el(label,'span',title);
+    const channel=profile?.channels[id];
+    const name=profile?.roles[id]||channel?.name;
+    if(name) el(label,'div',(icon==='@'?'@':'#')+name,'name');
+    if(tab && channel) {
+        guild=channel.guild;
+        el(label,'small',profile.servers[guild]);
+    }
     el(label,'code',valid(id)?id:'미설정');
     if(!valid(id)) return;
     const copy=el(row,'button','복사','copy');
@@ -89,7 +135,7 @@ function render(){
 function display(next){
     const old=$('server').value;
     const ids=Object.keys(next.guilds).filter(valid);
-    $('server').replaceChildren(...ids.map(id=>new Option('서버 '+id,id)));
+    $('server').replaceChildren(...ids.map(id=>new Option(profile?.servers[id]||'서버 '+id,id)));
     if(ids.includes(old)) $('server').value=old;
     data=next;render();
 }
@@ -119,5 +165,6 @@ document.querySelectorAll('nav button').forEach((button,index)=>button.onclick=(
 });
 $('refresh').onclick=sync;
 $('server').onchange=render;
-display(snapshot);sync();
+try{showProfile(JSON.parse(localStorage.getItem(key)))}catch{showProfile(null)}
+sync();
 </script></html>
