@@ -67,6 +67,7 @@ test('테토/태토 응답, 인증 닉네임 및 전송 오류 처리', async ()
             if (id === 'dotenv') return { config() {} };
             if (id === 'axios') return { async get() { lookups++; return { data: { cachedUsername: 'RobloxUser' } }; } };
             if (id === './events' || id === './dashboardSettings' || id === './dashboardProfile') return { setup() {} };
+            if (id === './thunderStats') return { createLookup: () => async () => 'F-16AM' };
             if (id === './chatRelay') return () => () => false;
             if (['./starboard', './joinLeave', './voiceLog'].includes(id)) return () => {};
             return realRequire(id);
@@ -86,6 +87,12 @@ test('테토/태토 응답, 인증 닉네임 및 전송 오류 처리', async ()
     client.emit(Events.ChannelDelete, { guildId, id: 'channel' });
     await onMessage(message);
     assert.equal(replies.at(-1), '테토!');
+    await onMessage({ ...message, content: ' 직시 ' });
+    assert.equal(replies.at(-1), 'F-16AM');
+    const total = replies.length;
+    await onMessage({ ...message, content: '직시해' });
+    await onMessage({ ...message, content: '직시', author: { bot: true } });
+    assert.equal(replies.length, total);
     const nicknames = [];
     const oldMember = { roles: { cache: new Set() } };
     const member = { guild: { id: guildId, name: '테스트' }, user: { tag: 'tester' }, id: 'user',

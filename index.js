@@ -221,6 +221,7 @@ client.on(
 // 서버·채널별 독립 관리
 // ==========================================
 const tetoStates = new Map();
+const lookupF16 = require("./thunderStats").createLookup();
 
 // 삭제된 채널 및 서버의 응답 상태 정리
 client.on(Events.ChannelDelete, channel => {
@@ -325,6 +326,7 @@ client.on(Events.MessageCreate, async message => {
     // 다른 메시지가 오면 초기화
     // ==========================
     tetoStates.delete(key);
+    if (text === "직시") await replyTeto(message, await lookupF16());
 });
 
 // ==========================================
