@@ -21,7 +21,7 @@ details{padding:14px 0;border-top:1px solid #34343e;margin-top:14px}summary{font
 <div id="panel"></div><footer>GitHub 기본값에 불러온 봇 설정을 반영해 표시해요. 적용 후 최신 teto-profile.json을 다시 불러오세요.</footer></main>
 <div id="toast" role="status"></div>
 <script src="eventModel.js"></script><script src="markdown.js?v=2"></script><script src="formatTools.js?v=1"></script><script src="eventEditor.js?v=4"></script><script>
-const snapshot = {"guilds":{"1357899763701256253":{"verifiedRoleId":"1528618176739414089","joinChannelId":"1566775942062411776","leaveChannelId":"1566775942062411776","starboard":{"enabled":true,"channelId":"1583035792828276756","emojis":["1498002570264711238","1498002590733172908"],"threshold":5,"debug":true,"allowRestrictedSources":true},"voiceLog":{"enabled":true,"channelId":"1497046562290012273","ignoreBots":true}},"1469364804173955247":{"verifiedRoleId":"","roverEnabled":false,"joinEnabled":false,"leaveEnabled":false,"joinChannelId":"","leaveChannelId":"","starboard":{"enabled":false,"channelId":"","emojis":["⭐"],"threshold":5,"debug":false,"allowRestrictedSources":false},"voiceLog":{"enabled":false,"channelId":"","ignoreBots":true}}},"relay":{"enabled":true,"sourceChannelId":"1583179704645583120","targetChannelId":"1357899763701256256","allowedCount":1}};
+const snapshot = {"guilds":{"1357899763701256253":{"verifiedRoleId":"1528618176739414089","joinChannelId":"1566775942062411776","leaveChannelId":"1566775942062411776","starboard":{"enabled":true,"channelId":"1583035792828276756","emojis":["1498002570264711238","1498002590733172908"],"threshold":10,"debug":true,"allowRestrictedSources":true},"voiceLog":{"enabled":true,"channelId":"1497046562290012273","ignoreBots":true}},"1469364804173955247":{"verifiedRoleId":"","roverEnabled":false,"joinEnabled":false,"leaveEnabled":false,"joinChannelId":"","leaveChannelId":"","starboard":{"enabled":false,"channelId":"","emojis":["⭐"],"threshold":10,"debug":false,"allowRestrictedSources":false},"voiceLog":{"enabled":false,"channelId":"","ignoreBots":true}}},"relay":{"enabled":true,"sourceChannelId":"1583179704645583120","targetChannelId":"1357899763701256256","allowedCount":1}};
 const $ = id => document.getElementById(id);
 let data=snapshot, tab=0, timer;
 const valid = id => typeof id==='string' && /^\d{17,20}$/.test(id);
@@ -116,7 +116,7 @@ function editor(id,cfg,r){
     const baseline=tab?{relay:!!r.enabled,sourceId:r.sourceChannelId,targetId:r.targetChannelId}:
         {join:cfg.joinEnabled!==false,leave:cfg.leaveEnabled!==false,auto:cfg.autoReply!==false,
         rover:cfg.roverEnabled!==false,star:!!s.enabled,voice:!!v.enabled,ignore:v.ignoreBots!==false,
-        restricted:!!s.allowRestrictedSources,debug:!!s.debug,threshold:s.threshold||5,
+        restricted:!!s.allowRestrictedSources,debug:!!s.debug,threshold:s.threshold||10,
         joinId:cfg.joinChannelId,leaveId:cfg.leaveChannelId,starId:s.channelId,voiceId:v.channelId};
     const saved=profile?.overrides?.[scope]||{};
     for(const k of Object.keys(baseline)) if(Object.hasOwn(saved,k)) baseline[k]=saved[k];

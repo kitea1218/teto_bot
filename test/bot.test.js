@@ -16,7 +16,7 @@ const settings = {
     joinChannelId: '100000000000000003', leaveChannelId: '100000000000000004',
     starboard: {
         enabled: true, channelId: '100000000000000005',
-        emojis: ['100000000000000006', '100000000000000007'], threshold: 5,
+        emojis: ['100000000000000006', '100000000000000007'], threshold: 10,
         allowRestrictedSources: true
     },
     voiceLog: { enabled: true, channelId: '100000000000000008', ignoreBots: true }
@@ -172,6 +172,17 @@ function starboardFixture(t) {
     return { client, sent, stateFile, messageId, gateway, highLevel, response, secondEmojiId, readCount: () => reads };
 }
 
+test('별보드 반응 9개는 제외하고 10개에서 게시', async t => {
+    const f = starboardFixture(t);
+    let count = 9;
+    f.client.rest.get = async () => f.response(count);
+    f.gateway(); await settle();
+    assert.equal(f.sent.length, 0);
+    count = 10;
+    f.gateway(); await settle();
+    assert.equal(f.sent.length, 1);
+});
+
 test('별보드 중복 이벤트를 합쳐 1회 조회 및 게시, 상태 저장', async t => {
     const f = starboardFixture(t);
     f.gateway(); f.highLevel(); f.gateway();
@@ -258,7 +269,7 @@ test('관리자 설정 변경 범위 및 채널 권한 검증', async () => {
     assert.equal(cfg.starboard.threshold,7);
     assert.equal(cfg.joinEnabled,false);
     assert.equal(cfg.autoReply,false);
-    assert.equal(settings.starboard.threshold,5);
+    assert.equal(settings.starboard.threshold,10);
     assert.throws(()=>build(guildId,{threshold:0}));
     assert.throws(()=>build(guildId,{allowedUserIds:[]}));
     assert.throws(()=>build(guildId,{sourceId:patch.starId}));

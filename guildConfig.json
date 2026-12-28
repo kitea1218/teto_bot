@@ -11,7 +11,7 @@
                 "1498002570264711238",
                 "1498002590733172908"
             ],
-            "threshold": 5,
+            "threshold": 10,
             "debug": true,
             "allowRestrictedSources": true
         },
@@ -35,7 +35,7 @@
             "emojis": [
                 "⭐"
             ],
-            "threshold": 5,
+            "threshold": 10,
             "debug": false,
             "allowRestrictedSources": false
         },
