@@ -116,14 +116,24 @@ test('슬래시 이벤트 관리자 권한, JSON·배너 게시, 마감·재개�
     assert.equal(sent.at(-1).components[0].components[0].disabled,false);
 });
 
-test('삭제한 인증 명령어만 정리하고 기존 관리 명령어 유지',async()=>{
+test('전역 및 서버의 이전 슬래시 명령어를 정리하고 설정된 서버에만 이벤트 유지',async()=>{
     const { Events, Collection }=require('discord.js');
     const client=new (require('node:events').EventEmitter)(), removed=[],created=[];
-    const names=['가입인증','인증결과','인증철회','중복조회','일괄밴'];
-    const commands={fetch:async()=>new Collection(names.map(name=>[name,{name,id:name,type:1}])),
-        delete:async id=>removed.push(id), create:async spec=>created.push(spec.name)};
-    require('../guildCommands')(client,[{name:'테토이벤트'}],{test:{}});
-    await client.listeners(Events.GuildCreate)[0]({id:'test',commands});
-    assert.deepEqual(removed,names.slice(0,3));
-    assert.deepEqual(created,['테토이벤트']);
+    function manager(scope,names){
+        return {
+            fetch:async()=>new Collection(names.map(name=>[name,{name,id:name,type:1,equals:()=>true}])
+                .concat([['메뉴',{name:'메뉴',id:'메뉴',type:3}]])),
+            delete:async id=>removed.push([scope,id]),
+            create:async spec=>created.push([scope,spec.name])
+        };
+    }
+    const names=['가입인증','인증결과','인증철회','중복조회','일괄밴','일괄해제','밴제외','이전명령'];
+    client.application={commands:manager('global',['삭제대상'])};
+    client.guilds={cache:new Collection([['test',{id:'test',commands:manager('test',[...names,'테토이벤트'])}]])};
+    require('../guildCommands')(client,[{name:'테토이벤트'}],{test:{},other:{}});
+    await client.listeners(Events.ClientReady)[0]();
+    await client.listeners(Events.GuildCreate)[0]({id:'other',commands:manager('other',[])});
+    await client.listeners(Events.GuildCreate)[0]({id:'unused',commands:manager('unused',['일괄밴'])});
+    assert.deepEqual(removed,[['global','삭제대상'],...names.map(n=>['test',n]),['unused','일괄밴']]);
+    assert.deepEqual(created,[['other','테토이벤트']]);
 });

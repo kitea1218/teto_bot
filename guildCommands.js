@@ -1,29 +1,31 @@
-const { Events } = require('discord.js');
+const { Events, ApplicationCommandType } = require('discord.js');
 const safeError = require('./safeError');
 
-// 다른 기능이 등록한 명령어는 그대로 유지한다.
+// 테토봇의 슬래시 명령어만 동기화한다. 다른 앱과 메시지 버튼은 건드리지 않는다.
 module.exports = function register(client, specs, configured = require('./guildConfig.json')) {
-    async function sync(guild) {
-        if (!configured[guild.id]) return;
+    async function sync(manager, scope, desired) {
         try {
-            const existing = await guild.commands.fetch();
-            // 이전 버전의 서버별 인증 명령어는 코드 삭제 후에도 Discord에 남아 있다.
-            for (const old of existing.values()) {
-                if (old.type===1 && ['가입인증','인증결과','인증철회'].includes(old.name)) {
-                    await guild.commands.delete(old.id).catch(e=>console.warn('[이전 명령어 정리]',safeError(e)));
+            const commands = await manager.fetch();
+            const slash = commands.filter(c => c.type === ApplicationCommandType.ChatInput);
+            for (const old of slash.values()) {
+                if (!desired.some(spec => spec.name === old.name)) {
+                    await manager.delete(old.id).catch(e => console.warn('[명령어 삭제 실패]',scope,old.name,safeError(e)));
                 }
             }
-            for (const spec of specs) {
-                const old = existing.find(c => c.type === 1 && c.name === spec.name);
-                if (!old) await guild.commands.create(spec);
-                else if (!old.equals(spec)) await guild.commands.edit(old.id, spec);
+            for (const spec of desired) {
+                const old = slash.find(c => c.name === spec.name);
+                if (!old) await manager.create(spec);
+                else if (!old.equals(spec)) await manager.edit(old.id, spec);
             }
         } catch (error) {
-            console.warn('[명령어 등록 실패]', guild.id, specs.map(c=>c.name), safeError(error));
+            console.warn('[명령어 동기화 실패]',scope,safeError(error));
         }
     }
-    client.once(Events.ClientReady, () => {
-        for (const guild of client.guilds.cache.values()) void sync(guild);
+    const guildSync = guild => sync(guild.commands,guild.id,configured[guild.id] ? specs : []);
+    client.once(Events.ClientReady, async () => {
+        // 이벤트는 서버별로만 등록하므로 중복되는 전역 명령어도 정리한다.
+        await sync(client.application.commands,'global',[]);
+        for (const guild of client.guilds.cache.values()) await guildSync(guild);
     });
-    client.on(Events.GuildCreate, sync);
+    client.on(Events.GuildCreate, guildSync);
 };

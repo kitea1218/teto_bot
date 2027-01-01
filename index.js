@@ -248,7 +248,6 @@ async function replyTeto(message, content) {
 // 다른 서버의 관리자 채널에서 봇 메시지 전송
 require("./dashboardSettings").setup(client);
 require("./events").setup(client);
-require("./overlap").setup(client);
 client.on("tetoSettingsUpdated", scope => {
     for (const key of tetoStates.keys()) if (key.startsWith(scope + ":")) tetoStates.delete(key);
 });
