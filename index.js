@@ -246,11 +246,8 @@ async function replyTeto(message, content) {
 }
 
 // 다른 서버의 관리자 채널에서 봇 메시지 전송
-require("./dashboardSettings").setup(client);
+require("./dashboardSettings").setup();
 require("./events").setup(client);
-client.on("tetoSettingsUpdated", scope => {
-    for (const key of tetoStates.keys()) if (key.startsWith(scope + ":")) tetoStates.delete(key);
-});
 const setupChatRelay = require("./chatRelay");
 const isRelayChannel = setupChatRelay(client);
 
@@ -260,7 +257,7 @@ const isRelayChannel = setupChatRelay(client);
 client.on(Events.MessageCreate, async message => {
     if (message.author.bot) return;
     if (!message.guild) return;
-    if (isRelayChannel(message.channelId) || guildConfig[message.guild.id]?.autoReply === false || message.content.startsWith("!테토설정 ")) return;
+    if (isRelayChannel(message.channelId) || guildConfig[message.guild.id]?.autoReply === false) return;
 
     const text = message.content.trim().toLowerCase();
 

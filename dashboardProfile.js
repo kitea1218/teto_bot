@@ -66,7 +66,6 @@ function setup(client) {
     }
     client.once(Events.ClientReady, () => {
         save();
-        client.on('tetoSettingsUpdated', schedule);
         client.on(Events.ChannelCreate, schedule);
         for (const event of [Events.GuildUpdate, Events.ChannelUpdate, Events.ThreadUpdate,
             Events.GuildRoleUpdate, Events.ChannelDelete, Events.GuildDelete, Events.GuildCreate]) {

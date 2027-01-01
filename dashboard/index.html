@@ -21,7 +21,7 @@ details{padding:14px 0;border-top:1px solid #34343e;margin-top:14px}summary{font
 <div id="panel"></div><footer>GitHub 기본값에 불러온 봇 설정을 반영해 표시해요. 적용 후 최신 teto-profile.json을 다시 불러오세요.</footer></main>
 <div id="toast" role="status"></div>
 <script src="eventModel.js"></script><script src="markdown.js?v=2"></script><script src="formatTools.js?v=1"></script><script src="eventEditor.js?v=4"></script><script>
-const snapshot = {"guilds":{"1357899763701256253":{"verifiedRoleId":"1528618176739414089","joinChannelId":"1566775942062411776","leaveChannelId":"1566775942062411776","starboard":{"enabled":true,"channelId":"1583035792828276756","emojis":["1498002570264711238","1498002590733172908"],"threshold":10,"debug":true,"allowRestrictedSources":true},"voiceLog":{"enabled":true,"channelId":"1497046562290012273","ignoreBots":true}},"1469364804173955247":{"verifiedRoleId":"","roverEnabled":false,"joinEnabled":false,"leaveEnabled":false,"joinChannelId":"","leaveChannelId":"","starboard":{"enabled":false,"channelId":"","emojis":["⭐"],"threshold":10,"debug":false,"allowRestrictedSources":false},"voiceLog":{"enabled":false,"channelId":"","ignoreBots":true}}},"relay":{"enabled":true,"sourceChannelId":"1583179704645583120","targetChannelId":"1357899763701256256","allowedCount":1}};
+const snapshot = {"guilds":{"1357899763701256253":{"verifiedRoleId":"1528618176739414089","joinChannelId":"1566775942062411776","leaveChannelId":"1566775942062411776","starboard":{"enabled":true,"channelId":"1583035792828276756","emojis":["1498002570264711238","1498002590733172908"],"threshold":10,"allowRestrictedSources":true},"voiceLog":{"enabled":true,"channelId":"1497046562290012273","ignoreBots":true}},"1469364804173955247":{"verifiedRoleId":"","roverEnabled":false,"joinEnabled":false,"leaveEnabled":false,"joinChannelId":"","leaveChannelId":"","starboard":{"enabled":false,"channelId":"","emojis":["⭐"],"threshold":10,"allowRestrictedSources":false},"voiceLog":{"enabled":false,"channelId":"","ignoreBots":true}}},"relay":{"enabled":true,"sourceChannelId":"1583179704645583120","targetChannelId":"1357899763701256256","allowedCount":1}};
 const $ = id => document.getElementById(id);
 let data=snapshot, tab=0, timer;
 const valid = id => typeof id==='string' && /^\d{17,20}$/.test(id);
@@ -56,13 +56,13 @@ $('file').onchange=async()=>{
         if(f.size>1000000)throw Error();
         const p=JSON.parse(await f.text());
         showProfile(p);
-        confirmed.clear();drafts.clear();render();
+        exported.clear();drafts.clear();render();
         try{localStorage.setItem(key,JSON.stringify(p))}
         catch{$('profileText').textContent='현재 탭에서만 표시 중'}
     }catch{$('profileText').textContent='테토봇이 만든 teto-profile.json을 선택하세요.'}
     $('file').value='';
 };
-$('clear').onclick=()=>{localStorage.removeItem(key);confirmed.clear();drafts.clear();showProfile(null)};
+$('clear').onclick=()=>{localStorage.removeItem(key);exported.clear();drafts.clear();showProfile(null)};
 function el(parent,tag,value,cls){
     const node=document.createElement(tag);
     if(value!=null) node.textContent=value;
@@ -109,18 +109,18 @@ function item(parent,title,id,guild,icon='#'){
     }
 }
 const drafts=new Map();
-const confirmed=new Map();
+const exported=new Map();
 function editor(id,cfg,r){
     const scope=tab?'relay':id;
     const s=cfg.starboard||{},v=cfg.voiceLog||{};
     const baseline=tab?{relay:!!r.enabled,sourceId:r.sourceChannelId,targetId:r.targetChannelId}:
         {join:cfg.joinEnabled!==false,leave:cfg.leaveEnabled!==false,auto:cfg.autoReply!==false,
         rover:cfg.roverEnabled!==false,star:!!s.enabled,voice:!!v.enabled,ignore:v.ignoreBots!==false,
-        restricted:!!s.allowRestrictedSources,debug:!!s.debug,threshold:s.threshold||10,
+        restricted:!!s.allowRestrictedSources,threshold:s.threshold||10,
         joinId:cfg.joinChannelId,leaveId:cfg.leaveChannelId,starId:s.channelId,voiceId:v.channelId};
     const saved=profile?.overrides?.[scope]||{};
     for(const k of Object.keys(baseline)) if(Object.hasOwn(saved,k)) baseline[k]=saved[k];
-    Object.assign(baseline,confirmed.get(scope));
+    Object.assign(baseline,exported.get(scope));
     const patch=drafts.get(scope)||{};
     drafts.set(scope,patch);
     const get=k=>patch[k]??baseline[k];
@@ -129,33 +129,22 @@ function editor(id,cfg,r){
     const options=card(root,tab?'중계 설정':'기능 설정');
     const controls=card(root,'변경 내용');
     controls.className='changes';
-    const note=el(controls,'div',tab?'봇 소유자가 관리자 권한이 있는 서버에서 실행하세요.':'선택한 서버의 관리자 전용 채널에 명령을 붙여넣으세요.');
+    el(controls,'div','다운로드한 teto-settings.json을 봇 폴더에 넣고 재시작하세요. 기존 설정이 있다면 먼저 최신 teto-profile.json을 불러오세요.');
     const summary=el(controls,'div',null,'summary');
-    const output=el(controls,'textarea');
-    output.readOnly=true;output.setAttribute('aria-label','적용 명령');
     const actions=el(controls,'div',null,'flex');
     const reset=el(actions,'button','변경 취소');
-    const copy=el(actions,'button','적용 명령 복사','primary');
-    const done=el(actions,'button','봇 적용 확인 후 화면에 반영');
-    done.hidden=true;
-    done.onclick=()=>{
-        confirmed.set(scope,{...confirmed.get(scope),...patch});
-        drafts.delete(scope);render();
-    };
-    if(confirmed.has(scope))el(controls,'small','이번 탭에서 직접 확인한 변경값을 표시 중입니다. 실제 설정과 대조하려면 최신 봇 정보 파일을 불러오세요.');
+    const download=el(actions,'button','설정 파일 다운로드','primary');
+    if(exported.size)el(controls,'small','이번 탭에서 내려받은 변경값도 파일에 포함돼요. 실제 적용 여부는 재시작 후 봇 정보를 다시 불러와 확인하세요.');
     const status=el(controls,'div');status.setAttribute('role','status');
     const labels={};
     function update(){
-        done.hidden=true;
         const keys=Object.keys(patch);
         const invalid=keys.some(k=>k.endsWith('Id')&&!valid(patch[k])) ||
             (tab&&get('relay')&&get('sourceId')===get('targetId')) ||
             (!tab&&(!Number.isInteger(get('threshold'))||get('threshold')<1||get('threshold')>999));
-        copy.disabled=!keys.length||invalid; reset.disabled=!keys.length;
-        output.hidden=copy.disabled;
-        output.value=copy.disabled?'':'!테토설정 '+scope+' '+JSON.stringify(patch);
+        download.disabled=!keys.length||invalid; reset.disabled=!keys.length;
         summary.textContent=keys.map(k=>labels[k]+' · '+(typeof patch[k]==='boolean'?(patch[k]?'켜기':'끄기'):patch[k])).join('   /   ');
-        status.textContent=invalid?'채널 ID, 중계 경로 또는 반응 기준을 확인하세요.':keys.length?'봇의 완료 답변을 받기 전까지 적용 대기 상태예요.':'변경한 항목이 없어요.';
+        status.textContent=invalid?'채널 ID, 중계 경로 또는 반응 기준을 확인하세요.':keys.length?'현재 탭의 변경 내용을 파일로 저장하세요.':'변경한 항목이 없어요.';
         warning.hidden=tab||!get('star')||!get('restricted');
     }
     function set(k,value){
@@ -210,7 +199,7 @@ function editor(id,cfg,r){
         toggle(options,'auto','테토·태토 자동 응답');toggle(options,'rover','RoVer 인증 시 닉네임 변경');
         item(options,'인증 역할',cfg.verifiedRoleId,null,'@');
         toggle(options,'ignore','음성 로그에서 봇 제외');
-        toggle(options,'restricted','별보드에 제한 채널 포함');toggle(options,'debug','별보드 디버그 로그');
+        toggle(options,'restricted','별보드에 제한 채널 포함');
         labels.threshold='별보드 반응 기준';
         const row=el(options,'label',null,'row');el(row,'span',labels.threshold);
         const count=el(row,'input');count.type='number';count.min=1;count.max=999;count.value=get('threshold');
@@ -218,10 +207,22 @@ function editor(id,cfg,r){
     }
     const warning=el(options,'p','제한 채널의 메시지도 별보드로 공개될 수 있어요.');
     reset.onclick=()=>{drafts.delete(scope);render()};
-    copy.onclick=async()=>{
-        done.hidden=false;
-        try{await navigator.clipboard.writeText(output.value);status.textContent='복사 완료 · Discord에 붙여넣고 봇의 답변을 확인하세요.'}
-        catch{output.select();status.textContent='선택한 명령을 직접 복사하세요.'}
+    download.onclick=()=>{
+        const config=structuredClone(profile?.overrides||{});
+        const next={...exported.get(scope),...patch};
+        for(const [name,changes] of new Map([...exported,[scope,next]])){
+            config[name]={...config[name],...changes};
+        }
+        for(const [name,settings] of Object.entries(config)){
+            delete settings.debug;
+            if(!Object.keys(settings).length)delete config[name];
+        }
+        const a=document.createElement('a');
+        a.download='teto-settings.json';
+        a.href=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)],{type:'application/json'}));
+        a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+        exported.set(scope,next);
+        drafts.delete(scope);render();
     };
     update();
 }

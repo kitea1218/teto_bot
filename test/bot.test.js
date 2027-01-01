@@ -93,6 +93,8 @@ test('테토/태토 응답, 인증 닉네임 및 전송 오류 처리', async ()
     await onMessage({ ...message, content: '직시해' });
     await onMessage({ ...message, content: '직시', author: { bot: true } });
     assert.equal(replies.length, total);
+    await onMessage({ ...message, content: '!테토설정 '+guildId+' {"auto":false}' });
+    assert.equal(replies.length,total);
     const nicknames = [];
     const oldMember = { roles: { cache: new Set() } };
     const member = { guild: { id: guildId, name: '테스트' }, user: { tag: 'tester' }, id: 'user',
@@ -174,6 +176,9 @@ function starboardFixture(t) {
 
 test('별보드 반응 9개는 제외하고 10개에서 게시', async t => {
     const f = starboardFixture(t);
+    const log = t.mock.method(console, 'log', () => {});
+    f.gateway('999999999999999999');
+    await settle();
     let count = 9;
     f.client.rest.get = async () => f.response(count);
     f.gateway(); await settle();
@@ -181,6 +186,8 @@ test('별보드 반응 9개는 제외하고 10개에서 게시', async t => {
     count = 10;
     f.gateway(); await settle();
     assert.equal(f.sent.length, 1);
+    f.gateway(); await settle();
+    assert.equal(log.mock.callCount(), 0);
 });
 
 test('별보드 중복 이벤트를 합쳐 1회 조회 및 게시, 상태 저장', async t => {
@@ -265,7 +272,11 @@ test('대시보드는 지정된 채널과 서버 이름, 인증 역할, 봇 사�
 test('관리자 설정 변경 범위 및 채널 권한 검증', async () => {
     const { build,validate } = require('../dashboardSettings');
     const patch = {join:false,voice:true,threshold:7,auto:false,starId:'123456789012345678'};
-    const cfg = build(guildId,patch);
+    const cfg = build(guildId,{...patch,debug:true});
+    assert.equal(cfg.starboard.debug,undefined);
+    const clientWithoutCommands=new FakeClient();
+    require('../dashboardSettings').setup(clientWithoutCommands);
+    assert.equal(clientWithoutCommands.listenerCount(Events.MessageCreate),0);
     assert.equal(cfg.starboard.threshold,7);
     assert.equal(cfg.joinEnabled,false);
     assert.equal(cfg.autoReply,false);
