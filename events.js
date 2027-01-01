@@ -4,12 +4,14 @@ const path=require('node:path');
 const {SlashCommandBuilder,Events,PermissionFlagsBits:P,MessageFlags,ChannelType}=require('discord.js');
 const M=require('./dashboard/eventModel');
 const safeError=require('./safeError');
+// 공지 JSON이나 채팅 중계 설정으로 조회 권한을 변경할 수 없도록 분리한다.
+const rosterOwnerId='421248835554377738';
 const command=new SlashCommandBuilder().setName('테토이벤트').setDescription('선착순 이벤트 공지 관리')
     .setDefaultMemberPermissions(P.Administrator)
     .addSubcommand(s=>s.setName('게시').setDescription('대시보드에서 만든 이벤트 게시')
         .addAttachmentOption(o=>o.setName('json').setDescription('이벤트 JSON 파일').setRequired(true))
         .addAttachmentOption(o=>o.setName('배너').setDescription('이벤트 배너 이미지')));
-for(const [name,description] of [['마감','신청 마감'],['재개','종료 시각 해제 후 모집 재개'],['명단','신청·대기 명단 다운로드']]){
+for(const [name,description] of [['마감','신청 마감'],['재개','종료 시각 해제 후 모집 재개'],['명단','지정 계정 전용 신청·대기 명단 다운로드']]){
     command.addSubcommand(s=>s.setName(name).setDescription(description).addStringOption(o=>
         o.setName('메시지id').setDescription('모집 공지 메시지 ID').setRequired(true).setMinLength(17).setMaxLength(20)));
 }
@@ -101,6 +103,8 @@ function setup(client,file=path.join(__dirname,'teto-events.json')){
             if(!await ack)return;
             if(!i.memberPermissions?.has(P.Administrator))return reply('서버 관리자만 사용할 수 있어요.');
             const action=i.options.getSubcommand();
+            if(action==='명단' && i.user?.id!==rosterOwnerId)
+                return reply('신청·대기 명단은 지정된 계정만 볼 수 있어요.');
             try{
                 if(action!=='게시'){
                     const id=i.options.getString('메시지id',true).trim();

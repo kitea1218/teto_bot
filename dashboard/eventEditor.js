@@ -155,7 +155,7 @@ function eventEditor(root,guild,profile){
         repeat(group('추가 필드'),c.fields,false);
         const squads=group('보직과 신청 버튼');field(squads,c,'wait','정원 초과 시 대기열 사용','checkbox');repeat(squads,c.squads,true);
         const other=group('안내 문구와 공통 버튼');
-        for(const [k,t] of Object.entries({empty:'빈 명단',early:'모집 전',open:'모집 중',closed:'마감',cancel:'취소 버튼',mine:'조회 버튼'}))field(other,c,k,t);
+        for(const [k,t] of Object.entries({empty:'신청자가 없을 때',early:'모집 전',open:'모집 중',closed:'마감',cancel:'취소 버튼',mine:'조회 버튼'}))field(other,c,k,t);
         colors(other,c,'cancelStyle');colors(other,c,'mineStyle');
         const replies=group('신청 결과 메시지');
         for(const [k,[t]] of Object.entries(M.replies))field(replies,c.replies,k,t,'area');
@@ -172,7 +172,7 @@ function eventEditor(root,guild,profile){
             renderDiscord(node,text,raw);
         }
         const user={id:'123456789012345678',username:'신청자'};
-        function fmt(t,i){return M.fill(test,t,i,user).replaceAll('<@'+user.id+'>','@신청자')}
+        function fmt(t,i){return M.fill(test,t,i)}
         const header=add(box,'div',null,'flex');
         if(profile?.avatar){const img=add(header,'img');img.src=profile.avatar;img.width=34;img.style.borderRadius='50%'}
         add(header,'strong','테토봇');add(header,'small','모의 신청');
@@ -211,9 +211,9 @@ function eventEditor(root,guild,profile){
         add(send,'code','함께 첨부할 파일\n'+list.join('\n'));
         add(send,'div','디스코드에서 /테토이벤트 게시를 선택하고 json 항목에 JSON을, 배너 항목에 선택한 이미지를 첨부하세요. 공지는 즉시 게시되며 신청은 설정한 시간에 열려요.');
         add(send,'code','/테토이벤트 마감 메시지id\n/테토이벤트 재개 메시지id\n/테토이벤트 명단 메시지id');
-        add(send,'small','재개하면 기존 종료 시각이 해제돼요. 명단은 명령어를 실행한 관리자에게만 표시돼요.');
+        add(send,'small','재개하면 기존 종료 시각이 해제돼요. 신청·대기 명단은 지정된 계정만 볼 수 있어요.');
         const help=block(send,'자동 치환 변수');
-        add(help,'div','공통 · {event} {time} {total} {max} {status}\n보직 · {squad} {count} {limit} {remaining} {members} {waiting}\n개인 응답 · {user} {username} {position}');
+        add(help,'div','공통 · {event} {time} {total} {max} {status}\n보직 · {squad} {count} {limit} {remaining} {waiting}\n{members}는 이름 없이 신청 인원만 표시해요.\n개인 응답 · {user} {username} {position}');
     }
     draw();changed();
 }

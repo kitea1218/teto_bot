@@ -97,9 +97,9 @@ test('슬래시 이벤트 관리자 권한, JSON·배너 게시, 마감·재개�
     const data={json:make('e.json',JSON.stringify(e.c)),배너:make('map.png',png)};
     data.json.url=data.json.url.replace('/attachments/','/ephemeral-attachments/');
     t.mock.method(global,'fetch',async url=>new Response(Object.values(data).find(a=>a.url===url.href).bytes));
-    async function run(action,admin=true,guild=e.c.guild){
+    async function run(action,admin=true,guild=e.c.guild,actor='421248835554377738'){
         let response;
-        await invoke({guild:{id:guild,channels:client.channels},isChatInputCommand:()=>true,commandName:'테토이벤트',
+        await invoke({user:{id:actor},guild:{id:guild,channels:client.channels},isChatInputCommand:()=>true,commandName:'테토이벤트',
             memberPermissions:{has:()=>admin},options:{getAttachment:n=>data[n],getSubcommand:()=>action,getString:()=>id},
             deferReply:async o=>assert.equal(o.flags,MessageFlags.Ephemeral),editReply:async o=>{response=o;}});
         return response;
@@ -109,6 +109,10 @@ test('슬래시 이벤트 관리자 권한, JSON·배너 게시, 마감·재개�
     assert.match((await run('게시')).content,/게시했어요/);
     assert.equal(sent[0].files[0].name,'banner.png');
     assert.equal((await run('명단',true,user(5).id)).files,undefined);
+    const denied=await run('명단',true,e.c.guild,user(7).id);
+    assert.equal(denied.files,undefined);
+    assert.match(denied.content,/지정된 계정/);
+    assert.equal((await run('명단',false)).files,undefined);
     assert.equal((await run('명단')).files[0].name,'roster.txt');
     await run('마감');
     assert.equal(sent.at(-1).components[0].components[0].disabled,true);
@@ -136,4 +140,20 @@ test('전역 및 서버의 이전 슬래시 명령어를 정리하고 설정된 
     await client.listeners(Events.GuildCreate)[0]({id:'unused',commands:manager('unused',['일괄밴'])});
     assert.deepEqual(removed,[['global','삭제대상'],...names.map(n=>['test',n]),['unused','일괄밴']]);
     assert.deepEqual(created,[['other','테토이벤트']]);
+});
+
+test('기존 공지·버튼·개인 응답에서 다른 신청자와 대기자의 ID를 노출하지 않음',()=>{
+    const e=fixture();
+    e.c.wait=true;
+    const group=e.groups[0];
+    group.members.push(user(81).id);
+    group.queue.push(user(82).id);
+    const template='{members} · 대기 {waiting}명';
+    Object.assign(e.c.squads[0],{title:template,body:template,label:template});
+    e.c.replies.checkWait='{user} {members} {position}';
+    const announcement=payload(e);
+    assert.equal(announcement.embeds[0].fields[0].value,'신청 1명 · 대기 1명');
+    for (const id of [...group.members,...group.queue]) assert.ok(!JSON.stringify(announcement).includes(id));
+    assert.equal(M.act(e,'mine',user(82)).text,'<@'+user(82).id+'> 신청 1명 1');
+    assert.ok(!M.fill(e,template,0,user(82)).includes(user(81).id));
 });

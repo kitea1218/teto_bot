@@ -64,7 +64,8 @@ const TetoEvent = (() => {
             max:c.squads.reduce((a,b)=>a+b.limit,0),status:c[phase(e)],user:user.id?'<@'+user.id+'>':'',
             username:user.username||'',position,squad:s?.name,count:g?.members.length,limit:s?.limit,
             remaining:s?s.limit-g.members.length:undefined,waiting:g?.queue.length,
-            members:g?.members.map(id=>'<@'+id+'>').join(' · ')||c.empty};
+            // 기존 프리셋의 {members}도 개인 식별 정보 대신 인원수만 표시한다.
+            members:g?.members.length ? '신청 '+g.members.length+'명' : c.empty};
         return text.replace(/\{(\w+)\}/g,(m,k)=>Object.hasOwn(vars,k)?vars[k]??'':m);
     }
     function act(e,action,user,hasRole){
