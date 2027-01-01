@@ -1,10 +1,18 @@
 const eventFiles=require('./eventFiles');
 const fs=require('node:fs');
 const path=require('node:path');
-const {Events,PermissionFlagsBits:P,MessageFlags,ChannelType}=require('discord.js');
+const {SlashCommandBuilder,Events,PermissionFlagsBits:P,MessageFlags,ChannelType}=require('discord.js');
 const M=require('./dashboard/eventModel');
 const safeError=require('./safeError');
-const file=path.join(__dirname,'teto-events.json');
+const command=new SlashCommandBuilder().setName('테토이벤트').setDescription('선착순 이벤트 공지 관리')
+    .setDefaultMemberPermissions(P.Administrator)
+    .addSubcommand(s=>s.setName('게시').setDescription('대시보드에서 만든 이벤트 게시')
+        .addAttachmentOption(o=>o.setName('json').setDescription('이벤트 JSON 파일').setRequired(true))
+        .addAttachmentOption(o=>o.setName('배너').setDescription('이벤트 배너 이미지')));
+for(const [name,description] of [['마감','신청 마감'],['재개','종료 시각 해제 후 모집 재개'],['명단','신청·대기 명단 다운로드']]){
+    command.addSubcommand(s=>s.setName(name).setDescription(description).addStringOption(o=>
+        o.setName('메시지id').setDescription('모집 공지 메시지 ID').setRequired(true).setMinLength(17).setMaxLength(20)));
+}
 const noPing={parse:[],repliedUser:false};
 function payload(e,initial=false){
     const {c}=e,closed=M.phase(e)==='closed';
@@ -53,7 +61,8 @@ async function promote(e,i,guild){
         return member;
     }
 }
-function setup(client){
+function setup(client,file=path.join(__dirname,'teto-events.json')){
+    require('./guildCommands')(client,[command.toJSON()]);
     let state={},queue=Promise.resolve();
     try{
         if(fs.existsSync(file))state=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -63,7 +72,7 @@ function setup(client){
         }
     }catch{console.error('[이벤트] 저장 파일 오류로 기능 중지');return}
     const log=err=>console.error('[이벤트]',safeError(err));
-    const run=fn=>{queue=queue.then(fn).catch(log)};
+    const run=fn=>{queue=queue.then(fn).catch(log);return queue};
     async function save(id,e){
         const next={...state,[id]:e};
         await fs.promises.writeFile(file+'.tmp',JSON.stringify(next),{mode:0o600});
@@ -84,34 +93,37 @@ function setup(client){
         }};
         check();setInterval(check,30000).unref();
     });
-    client.on(Events.MessageCreate,m=>{
-        if(!m.guild||m.author.bot||m.webhookId||!m.content?.startsWith('!테토이벤트')||
-            !m.member?.permissions.has(P.Administrator))return;
-        const reply=content=>m.reply({content,allowedMentions:noPing});
-        run(async()=>{
-            const [,action,id]=m.content.trim().split(/\s+/);
-            if(action){
-                const e=structuredClone(state[id]);
-                if(!M.id(id)||!e||e.c.guild!==m.guild.id)return reply('공지 메시지 ID를 확인하세요.');
-                if(action==='명단'){
-                    const rows=e.groups.map((g,i)=>e.c.squads[i].name+'\n신청 '+g.members.join(', ')+'\n대기 '+g.queue.join(', '));
-                    return m.author.send({files:[{attachment:Buffer.from(rows.join('\n\n')),name:'roster.txt'}]})
-                        .catch(()=>reply('DM 수신을 허용하세요.'));
-                }
-                if(!['마감','재개'].includes(action))return reply('마감, 재개, 명단 중 하나를 입력하세요.');
-                e.closed=action==='마감';
-                if(!e.closed)e.c.end='';
-                await save(id,e);await refresh(id,e);
-                return reply('모집 상태를 저장했어요.');
-            }
+    client.on(Events.InteractionCreate,i=>{
+        if(!i.guild || !i.isChatInputCommand() || i.commandName!=='테토이벤트')return;
+        const ack=i.deferReply({flags:MessageFlags.Ephemeral}).then(()=>true,()=>false);
+        const reply=(content,extra={})=>i.editReply({content,allowedMentions:noPing,...extra}).catch(log);
+        return run(async()=>{
+            if(!await ack)return;
+            if(!i.memberPermissions?.has(P.Administrator))return reply('서버 관리자만 사용할 수 있어요.');
+            const action=i.options.getSubcommand();
             try{
-                const {c,files,names}=await eventFiles.parse(m.attachments);
+                if(action!=='게시'){
+                    const id=i.options.getString('메시지id',true).trim();
+                    if(!M.id(id)||state[id]?.c.guild!==i.guild.id)return reply('공지 메시지 ID를 확인하세요.');
+                    const e=structuredClone(state[id]);
+                    if(action==='명단'){
+                        const rows=e.groups.map((g,i)=>e.c.squads[i].name+'\n신청 '+g.members.join(', ')+'\n대기 '+g.queue.join(', '));
+                        return reply('신청 및 대기 명단이에요.',{files:[{attachment:Buffer.from(rows.join('\n\n')),name:'roster.txt'}]});
+                    }
+                    if(!['마감','재개'].includes(action))return reply('이벤트 명령어를 확인하세요.');
+                    e.closed=action==='마감';
+                    if(!e.closed)e.c.end='';
+                    await save(id,e);await refresh(id,e);
+                    return reply(dirty.has(id)?'상태를 저장했어요. 공지 갱신을 다시 시도할게요.':'모집 상태를 저장했어요.');
+                }
+                const attachments=[i.options.getAttachment('json',true),i.options.getAttachment('배너')].filter(Boolean);
+                const {c,files,names}=await eventFiles.parse(attachments);
                 M.validate(c);
-                if(c.guild!==m.guild.id)throw Error();
-                const channel=await m.guild.channels.fetch(c.channel);
-                if(channel.guildId!==m.guild.id||![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(channel.type))throw Error();
-                if(c.ping&&!m.guild.roles.cache.get(c.ping)?.mentionable) return reply('멘션 가능한 역할을 선택하세요.');
-                for(const s of c.squads)if(s.role&&!m.guild.roles.cache.has(s.role))return reply('필요 역할 ID를 확인하세요.');
+                if(c.guild!==i.guild.id)throw Error();
+                const channel=await i.guild.channels.fetch(c.channel);
+                if(channel.guildId!==i.guild.id||![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(channel.type))throw Error();
+                if(c.ping&&!i.guild.roles.cache.get(c.ping)?.mentionable) return reply('멘션 가능한 역할을 선택하세요.');
+                for(const s of c.squads)if(s.role&&!i.guild.roles.cache.has(s.role))return reply('필요 역할 ID를 확인하세요.');
                 const e=M.init(c);
                 e.media=names;
                 const options=payload(e,true);
@@ -121,7 +133,7 @@ function setup(client){
                 try{await save(msg.id,e)}catch(err){await msg.delete().catch(log);throw err}
                 phases.set(msg.id,M.phase(e));
                 return reply('모집 공지를 게시했어요. '+msg.url+' · 메시지 ID '+msg.id);
-            }catch(err){if(err instanceof eventFiles.FileError)return reply(err.message);log(err);return reply('게시 실패. 이벤트 JSON, 서버·채널, 권한, 문구 길이와 저장 경로를 확인하세요.')}
+            }catch(err){if(err instanceof eventFiles.FileError)return reply(err.message);log(err);return reply('처리 실패. 이벤트 JSON, 서버·채널, 권한, 문구 길이와 저장 경로를 확인하세요.')}
         });
     });
     client.on(Events.InteractionCreate,i=>{

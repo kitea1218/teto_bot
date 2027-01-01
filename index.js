@@ -249,7 +249,6 @@ async function replyTeto(message, content) {
 require("./dashboardSettings").setup(client);
 require("./events").setup(client);
 require("./overlap").setup(client);
-require("./membershipAuth").setup(client);
 client.on("tetoSettingsUpdated", scope => {
     for (const key of tetoStates.keys()) if (key.startsWith(scope + ":")) tetoStates.delete(key);
 });

@@ -4,7 +4,7 @@ const slots = {image:'banner',thumb:'thumbnail'};
 class FileError extends Error {}
 async function read(a,max,get){
     const url=new URL(a.url);
-    if(url.origin!=='https://cdn.discordapp.com'||!url.pathname.startsWith('/attachments/')||
+    if(url.origin!=='https://cdn.discordapp.com'||!/^\/(?:ephemeral-)?attachments\//.test(url.pathname)||
         !Number.isInteger(a.size)||a.size<1||a.size>max)throw new FileError('첨부 크기를 확인하세요. JSON은 100KB, 이미지는 각각 8MiB까지 가능해요.');
     const res=await get(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
     if(!res.ok)throw new FileError('첨부파일을 다시 올려 주세요.');
@@ -26,7 +26,7 @@ function imageType(b){
 async function parse(attachments,get=fetch){
     const all=Array.from(attachments.values());
     const json=all.filter(a=>/\.json$/i.test(a.name));
-    if(json.length!==1)throw new FileError('이벤트 JSON 파일 한 개를 이미지와 같은 메시지에 첨부하세요.');
+    if(json.length!==1)throw new FileError('게시 명령어의 json 항목에 이벤트 JSON 파일 한 개를 첨부하세요.');
     const c=JSON.parse((await read(json[0],100000,get)).toString('utf8'));
     const images=all.filter(a=>a!==json[0]);
     const files=[],names={};

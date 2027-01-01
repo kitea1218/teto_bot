@@ -76,3 +76,54 @@ test('기존 JSON과 HTTPS 호환, 파일 누락·중복·형식 오류 차단',
     await assert.rejects(parse([json(),make('banner.png',gif)]));
     c.thumbFile='thumb.gif';await assert.rejects(parse([json()]));
 });
+
+test('슬래시 이벤트 관리자 권한, JSON·배너 게시, 마감·재개와 비공개 명단',async t=>{
+    const { Events, ChannelType, MessageFlags }=require('discord.js');
+    const { EventEmitter }=require('node:events');
+    const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'teto-events-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const client=new EventEmitter(), e=fixture(), id=user(3).id, sent=[];
+    const channel={guildId:e.c.guild,type:ChannelType.GuildText,
+        async send(options){
+            sent.push(options);
+            return {id,url:'https://discord.com/',attachments:[{name:'banner.png',id:user(9).id,url:'https://cdn.discordapp.com/attachments/3/4/banner.png'}]};
+        },messages:{edit:async(_,p)=>sent.push(p)}};
+    client.channels={fetch:async()=>channel};
+    require('../events').setup(client,path.join(dir,'events.json'));
+    assert.equal(client.listenerCount(Events.MessageCreate),0);
+    const invoke=client.listeners(Events.InteractionCreate)[0];
+    e.c.imageFile='map.png';
+    const data={json:make('e.json',JSON.stringify(e.c)),배너:make('map.png',png)};
+    data.json.url=data.json.url.replace('/attachments/','/ephemeral-attachments/');
+    t.mock.method(global,'fetch',async url=>new Response(Object.values(data).find(a=>a.url===url.href).bytes));
+    async function run(action,admin=true,guild=e.c.guild){
+        let response;
+        await invoke({guild:{id:guild,channels:client.channels},isChatInputCommand:()=>true,commandName:'테토이벤트',
+            memberPermissions:{has:()=>admin},options:{getAttachment:n=>data[n],getSubcommand:()=>action,getString:()=>id},
+            deferReply:async o=>assert.equal(o.flags,MessageFlags.Ephemeral),editReply:async o=>{response=o;}});
+        return response;
+    }
+    assert.match((await run('게시',false)).content,/관리자/);
+    assert.equal(sent.length,0);
+    assert.match((await run('게시')).content,/게시했어요/);
+    assert.equal(sent[0].files[0].name,'banner.png');
+    assert.equal((await run('명단',true,user(5).id)).files,undefined);
+    assert.equal((await run('명단')).files[0].name,'roster.txt');
+    await run('마감');
+    assert.equal(sent.at(-1).components[0].components[0].disabled,true);
+    await run('재개');
+    assert.equal(sent.at(-1).components[0].components[0].disabled,false);
+});
+
+test('삭제한 인증 명령어만 정리하고 기존 관리 명령어 유지',async()=>{
+    const { Events, Collection }=require('discord.js');
+    const client=new (require('node:events').EventEmitter)(), removed=[],created=[];
+    const names=['가입인증','인증결과','인증철회','중복조회','일괄밴'];
+    const commands={fetch:async()=>new Collection(names.map(name=>[name,{name,id:name,type:1}])),
+        delete:async id=>removed.push(id), create:async spec=>created.push(spec.name)};
+    require('../guildCommands')(client,[{name:'테토이벤트'}],{test:{}});
+    await client.listeners(Events.GuildCreate)[0]({id:'test',commands});
+    assert.deepEqual(removed,names.slice(0,3));
+    assert.deepEqual(created,['테토이벤트']);
+});
